@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BTL2 – Hệ thống quản lý học tập trực tuyến</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; }
+    .ok { color: #137333; }
+    .err { color: #b3261e; }
+  </style>
+</head>
+<body>
+  <h1>Hệ thống quản lý học tập trực tuyến</h1>
+  <p id="status">Đang kiểm tra kết nối cơ sở dữ liệu…</p>
+  <script>
+    const status = document.getElementById('status');
+    fetch('/api/health')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.error) throw new Error(d.error);
+        status.className = 'ok';
+        status.textContent = `Đã kết nối CSDL ${d.database_name}: ${d.version.split('\n')[0]}`;
+      })
+      .catch((e) => {
+        status.className = 'err';
+        status.textContent = `Lỗi kết nối: ${e.message}`;
+      });
+  </script>
+</body>
+</html>

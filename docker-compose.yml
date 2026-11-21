@@ -1,0 +1,27 @@
+# SQL Server 2022 for BTL2. Run these in the BTL2 folder:
+#   docker compose up -d --wait    start and wait until SQL Server accepts logins
+#   docker compose stop            stop (data is kept in the mssql-data volume)
+#   docker compose down -v         remove the container AND all data
+# The sa password comes from .env in this folder.
+name: btl2
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: btl2-mssql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}
+      TZ: "Asia/Ho_Chi_Minh" # GETDATE()/SYSDATETIME() return Vietnam time
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q \"SELECT 1\" -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+volumes:
+  mssql-data:
