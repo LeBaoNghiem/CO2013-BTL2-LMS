@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "db": "node --env-file=.env scripts/run-sql.mjs",
+    "test:db": "node --env-file=.env scripts/run-sql.mjs test_",
     "start": "node --env-file=.env app/server.js",
     "dev": "node --watch --env-file=.env app/server.js"
   },

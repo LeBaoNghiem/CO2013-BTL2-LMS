@@ -34,19 +34,19 @@
 
 ---
 
-### 1.2 Cụm Tổ chức, Khóa học, Tuần học & Học liệu (`06_2_catalog_draft.sql` & `06_3_publish.sql`)
+### 1.2 Cụm Tổ chức, Khóa học, Tuần học & Học liệu (`06_2_catalog_draft.sql` & `06_4_publish.sql`)
 
 - **`ORGANIZATION` (5 dòng):**
-  - Chèn ở `06_2` với `Coordinator_ID = NULL, Coordinator_Start_Date = NULL`; cập nhật ở `06_3` **sau khi** các khóa học đã tồn tại:
+  - Chèn ở `06_2_catalog_draft.sql` với `Coordinator_ID = NULL, Coordinator_Start_Date = NULL`; cập nhật ở `06_4_publish.sql` **sau khi** các khóa học đã tồn tại:
   - `ORG001`: `Đại học Bách Khoa TP.HCM` → Coordinator `USR007`, `Coordinator_Start_Date = 2026-08-05` (`>= 2026-08-01` của `CRS001`)
   - `ORG002`: `Học viện Công nghệ Google Việt Nam` → Coordinator `USR008`, `Coordinator_Start_Date = 2026-08-10` (`>= 2026-08-05` của `CRS002`)
   - `ORG003`: `Viện Nghiên cứu Dữ liệu IBM` → Coordinator `USR009`, `Coordinator_Start_Date = 2026-08-12` (`>= 2026-08-10` của `CRS003`)
   - `ORG004`: `Trung tâm Đào tạo Coursera Partner` → Coordinator `USR010`, `Coordinator_Start_Date = 2026-08-18` (`>= 2026-08-15` của `CRS005`)
   - `ORG005`: `Khởi nghiệp EdTech Miền Nam` → **Giữ `NULL, NULL`** (chỉ có khóa nháp `CRS007`, để test )
 
-- **`COURSE` (7 dòng — tất cả tạo ở `06_2` với `Publication_Status = N'Draft'`):**
+- **`COURSE` (7 dòng — tất cả tạo ở `06_2_catalog_draft.sql` với `Publication_Status = N'Draft'`):**
 
-| Course_ID | Course_Name | Org | Lecturer | Creation_Date | Passing_Score | Trạng thái cuối (sau `06_3`) | Ghi chú đặc biệt |
+| Course_ID | Course_Name | Org | Lecturer | Creation_Date | Passing_Score | Trạng thái cuối (sau `06_4`) | Ghi chú đặc biệt |
 |---|---|---|---|---|---|---|---|
 | `CRS001` | `Cơ sở dữ liệu SQL Server` | `ORG001` | `USR007` | `2026-08-01` | `0.6000` | `Published` | Khóa nền tảng chính, có chứng chỉ & FA |
 | `CRS002` | `Lập trình Python ứng dụng` | `ORG002` | `USR008` | `2026-08-05` | `0.6500` | `Published` | Có cả ca đạt, ca đang học & ca trượt Quiz |
@@ -63,7 +63,7 @@
 
 ---
 
-### 1.3 Cụm Bài đánh giá & Câu hỏi (`06_2_catalog_draft.sql`)
+### 1.3 Cụm Bài đánh giá & Câu hỏi (`06_3_assessments.sql` — Duy)
 
 - **`ASSESSMENT` (11 dòng = 6 `Quiz` + 5 `Assignment`), tổng `Weight` mỗi khóa = `1.0000`:**
 
@@ -94,31 +94,31 @@
 
 ---
 
-## 2. Thứ tự Chạy 8 Pha Vòng đời (`06_1`..`06_9`)
+## 2. Thứ tự Chạy 8 Pha Vòng đời (`06_1`..`06_9` — Mỗi File 1 Chủ Sở hữu Duy nhất)
 
-1. **`06_1_people.sql`:** `INSERT` `[USER]` (16) → `STUDENT` (6), `LECTURER` (5), `[ADMIN]` (5), `LECTURER_DEGREE` (7 — Nhâm) + `USER_PHONE` (6 — Nghiêm).
-2. **`06_2_catalog_draft.sql`:** `INSERT` `ORGANIZATION` (`Coordinator_ID = NULL`, 5) → `COURSE` (`Publication_Status = N'Draft'`, 7) → `SECTION` (9) → `LECTURE` (9 — Nguyên) + `LECTURE_MATERIAL` (10) + `PREREQUISITE` (5 — Nghiêm) + `ASSESSMENT` (11) → `QUIZ` (6) / `ASSIGNMENT` (5) → `QUESTION` (12) → `QUESTION_OPTION` (38 — Duy).
-3. **`06_3_publish.sql`:** `UPDATE ORGANIZATION` gắn Coordinator cho `ORG001..ORG004` → `UPDATE COURSE SET Publication_Status = N'Published'` cho `CRS001..CRS005` (`ufn_Course_Publish_Violations` trả rỗng cho cả 5 khóa — Nguyên/Nghiêm).
-4. **`06_4_enroll_A.sql`:**
-   - `FINANCIAL_AID` (5 dòng — Nghiêm): `AID001` (`USR002`, `CRS001`, `Approved`, `80%`, `2026-09-01`/`09-02`, `USR012`), `AID002` (`USR002`, `CRS004`, `Approved`, `50%`, `2026-09-05`/`09-08`, `USR013`), `AID003` (`USR005`, `CRS003`, `Approved`, `100%`, `2026-09-01`/`09-03`, `USR012`), `AID004` (`USR004`, `CRS002`, `Pending`, `NULL`, `2026-09-04`, `NULL`), `AID005` (`USR005`, `CRS001`, `Rejected`, `0%`, `2026-09-01`/`09-02`, `USR014`).
-   - `ENROLLMENT` Đợt 1 (10 dòng đều khởi tạo `N'In_Progress'` — Bảo): `(USR001, CRS001, '2026-09-02', Paid)`, `(USR002, CRS001, '2026-09-03', Financial_Aid)`, `(USR003, CRS001, '2026-09-02', Audit)`, `(USR004, CRS001, '2026-09-02', Paid)`, `(USR001, CRS002, '2026-09-04', Paid)`, `(USR003, CRS002, '2026-09-03', Paid)`, `(USR005, CRS002, '2026-09-03', Paid)`, `(USR006, CRS002, '2026-09-04', Paid)`, `(USR004, CRS003, '2026-09-04', Paid)`, `(USR005, CRS003, '2026-09-04', Financial_Aid)`.
-5. **`06_5_activity.sql`:**
-   - `VIEWS_LECTURE` (16 dòng — Nguyên): toàn bộ học liệu hoàn thành `100%` (`Completion_Date` từ `2026-09-03` đến `09-07`) cho `USR001/002/003` ở `CRS001`, `USR003/005/006` ở `CRS002`, `USR005` ở `CRS003`; cộng 2 dòng đang xem dở `(USR004, LEC001, 50, NULL)` và `(USR001, LEC003, 75, NULL)`.
-   - **Làm Quiz (bắt buộc đúng thứ tự & Trigger 2.2.2 — Bảo):**
+1. **`06_1_people.sql`:** `INSERT` `[USER]` (16) → `USER_PHONE` (6), `STUDENT` (6), `LECTURER` (5), `LECTURER_DEGREE` (7), `[ADMIN]` (5).
+2. **`06_2_catalog_draft.sql`:** `INSERT` `ORGANIZATION` (`Coordinator_ID = NULL`, 5) → `COURSE` (`Publication_Status = N'Draft'`, 7) → `PREREQUISITE` (5), `SECTION` (9) → `LECTURE` (9) → `LECTURE_MATERIAL` (10).
+3. **`06_3_assessments.sql`:** `INSERT` `ASSESSMENT` (11) → `QUIZ` (6) & `ASSIGNMENT` (5) → `QUESTION` (12) → `QUESTION_OPTION` (38).
+4. **`06_4_publish.sql`:** `UPDATE ORGANIZATION` gắn Coordinator cho `ORG001..ORG004` → `UPDATE COURSE SET Publication_Status = N'Published'` cho `CRS001..CRS005` (`ufn_Course_Publish_Violations` trả rỗng cho cả 5 khóa).
+5. **`06_5_enroll_and_views.sql`:**
+   - `FINANCIAL_AID` (5 dòng): `AID001` (`USR002`, `CRS001`, `Approved`, `80%`, `2026-09-01`/`09-02`, `USR012`), `AID002` (`USR002`, `CRS004`, `Approved`, `50%`, `2026-09-05`/`09-08`, `USR013`), `AID003` (`USR005`, `CRS003`, `Approved`, `100%`, `2026-09-01`/`09-03`, `USR012`), `AID004` (`USR004`, `CRS002`, `Pending`, `NULL`, `2026-09-04`, `NULL`), `AID005` (`USR005`, `CRS001`, `Rejected`, `0%`, `2026-09-01`/`09-02`, `USR014`).
+   - `ENROLLMENT` Đợt 1 (10 dòng đều khởi tạo `N'In_Progress'`): `(USR001, CRS001, '2026-09-02', Paid)`, `(USR002, CRS001, '2026-09-03', Financial_Aid)`, `(USR003, CRS001, '2026-09-02', Audit)`, `(USR004, CRS001, '2026-09-02', Paid)`, `(USR001, CRS002, '2026-09-04', Paid)`, `(USR003, CRS002, '2026-09-03', Paid)`, `(USR005, CRS002, '2026-09-03', Paid)`, `(USR006, CRS002, '2026-09-04', Paid)`, `(USR004, CRS003, '2026-09-04', Paid)`, `(USR005, CRS003, '2026-09-04', Financial_Aid)`.
+   - `VIEWS_LECTURE` (16 dòng): toàn bộ học liệu hoàn thành `100%` (`Completion_Date` từ `2026-09-03` đến `09-07`) cho `USR001/002/003` ở `CRS001`, `USR003/005/006` ở `CRS002`, `USR005` ở `CRS003`; cộng 2 dòng đang xem dở `(USR004, LEC001, 50, NULL)` và `(USR001, LEC003, 75, NULL)`.
+6. **`06_6_quiz_activity.sql`:**
+   - **Làm Quiz đợt 1 (bắt buộc đúng thứ tự & Trigger 2.2.2):**
      1. `INSERT ATTEMPT` (8 dòng) với **`Submit_Time = NULL`**.
      2. `INSERT ANSWER` (16 dòng, `Earned_Score` dùng `DEFAULT 0`).
      3. `INSERT ANSWER_OPTION` (24 dòng) — trigger 2.2.2 tự tính `Earned_Score` rồi cộng lên `ATTEMPT.Score`.
      4. `UPDATE ATTEMPT SET Submit_Time = ...` cho cả 8 lượt thi.
-   - `SUBMISSION` (8 dòng — Bảo): 2 lần nộp cho `(ASM002, USR001, 1 & 2)` (lần 2 cùng ngày chấm `14:00 -> 16:30`), 1 nộp muộn `(ASM002, USR002, 1)` (`2026-09-11 08:00`, phạt 20%, chấm cùng ngày `17:00`), `(ASM002, USR003, 1)`, `(ASM004, USR003, 1)` (chấm cùng ngày), `(ASM004, USR005, 1)`, `(ASM006, USR005, 1)` và 1 bài chưa chấm `(ASM006, USR004, 1)` (`Grade/Feedback/Grading_Date/Lecturer_ID = NULL`).
-6. **`06_6_complete.sql`:**
-   - `UPDATE ENROLLMENT SET Academic_Status = N'Completed'` cho 6 cặp đạt đủ điều kiện học thuật (`(USR001, CRS001)`, `(USR002, CRS001)`, `(USR003, CRS001)` Audit, `(USR003, CRS002)`, `(USR005, CRS002)`, `(USR005, CRS003)` — Bảo).
-   - `INSERT CERTIFICATE` (5 dòng — Nghiêm): `CRT001` (`USR001, CRS001`, `2026-09-06 18:00:00`), `CRT002` (`USR002, CRS001`, `2026-09-11 19:00:00`), `CRT003` (`USR003, CRS002`, `2026-09-09 09:00:00`), `CRT004` (`USR005, CRS002`, `2026-09-08 14:00:00`), `CRT005` (`USR005, CRS003`, `2026-09-10 08:30:00`). *(Loại trừ `(USR003, CRS001)` vì là `Audit`!)*
-7. **`06_7_enroll_B.sql` (Ca biên & Tiên quyết sau Phase 6 — Bảo):**
-   - `ENROLLMENT` Đợt 2 (2 dòng trên `CRS004`): `(USR001, CRS004, '2026-09-12', Paid)`, `(USR002, CRS004, '2026-09-12', Financial_Aid)` (đều vượt qua kiểm tra `CRS001 = 'Completed'`).
+   - **1 lượt Quiz chưa nộp (ca biên):** `ATTEMPT (ASM005, USR004, 1)` (`Start_Time = 2026-09-10 09:00:00`, `Submit_Time = NULL`) → `ANSWER` Q1 → `ANSWER_OPTION` `#1` (đúng, `Earned_Score = 4.00`, `Score = 4.00` dù chưa nộp). *(Tổng kết file: 9 `ATTEMPT`, 17 `ANSWER`, 25 `ANSWER_OPTION`.)*
+7. **`06_7_submissions_and_complete.sql`:**
+   - `SUBMISSION` Đợt 1 (8 dòng): 2 lần nộp cho `(ASM002, USR001, 1 & 2)` (lần 2 cùng ngày chấm `14:00 -> 16:30`), 1 nộp muộn `(ASM002, USR002, 1)` (`2026-09-11 08:00`, phạt 20%, chấm cùng ngày `17:00`), `(ASM002, USR003, 1)`, `(ASM004, USR003, 1)` (chấm cùng ngày), `(ASM004, USR005, 1)`, `(ASM006, USR005, 1)` và 1 bài chưa chấm `(ASM006, USR004, 1)` (`Grade/Feedback/Grading_Date/Lecturer_ID = NULL`).
+   - `UPDATE ENROLLMENT SET Academic_Status = N'Completed'` cho 6 cặp đạt đủ điều kiện học thuật (`(USR001, CRS001)`, `(USR002, CRS001)`, `(USR003, CRS001)` Audit, `(USR003, CRS002)`, `(USR005, CRS002)`, `(USR005, CRS003)`).
+   - `INSERT CERTIFICATE` (5 dòng): `CRT001` (`USR001, CRS001`, `2026-09-06 18:00:00`), `CRT002` (`USR002, CRS001`, `2026-09-11 19:00:00`), `CRT003` (`USR003, CRS002`, `2026-09-09 09:00:00`), `CRT004` (`USR005, CRS002`, `2026-09-08 14:00:00`), `CRT005` (`USR005, CRS003`, `2026-09-10 08:30:00`). *(Loại trừ `(USR003, CRS001)` vì là `Audit`!)*
+   - `ENROLLMENT` Đợt 2 (2 dòng trên `CRS004`): `(USR001, CRS004, '2026-09-12', Paid)`, `(USR002, CRS004, '2026-09-12', Financial_Aid)` (đều vượt qua kiểm tra tiên quyết `CRS001 = 'Completed'`).
    - `UPDATE ENROLLMENT SET Academic_Status = N'Dropped'` cho `(USR004, CRS001)`.
-   - 1 lượt Quiz chưa nộp: `ATTEMPT (ASM005, USR004, 1)` (`Start_Time = 2026-09-10 09:00:00`, `Submit_Time = NULL`) → `ANSWER` Q1 → `ANSWER_OPTION` `#1` (đúng, `Earned_Score = 4.00`, `Score = 4.00` dù chưa nộp).
-   - 1 bài tự luận nộp muộn vừa sát điểm đạt: `SUBMISSION (ASM008, USR001, 1)` (`Submit_Time = 2026-09-21 09:00:00`, `Grade = 8.00`, `Grading_Date = 2026-09-21 15:30:00`, `Lecturer_ID = USR007` → phạt 25% còn `EffectiveGrade = 6.00 = Passing_Grade`).
-8. **`06_9_verify.sql` (Tự kiểm cuối chuỗi `npm run db` — Nghiêm + cả nhóm):**
+   - `SUBMISSION` Đợt 2 (1 bài tự luận nộp muộn vừa sát điểm đạt): `SUBMISSION (ASM008, USR001, 1)` (`Submit_Time = 2026-09-21 09:00:00`, `Grade = 8.00`, `Grading_Date = 2026-09-21 15:30:00`, `Lecturer_ID = USR007` → phạt 25% còn `EffectiveGrade = 6.00 = Passing_Grade`).
+8. **`06_9_verify.sql` (Tự kiểm cuối chuỗi `npm run db`):**
    - Khẳng định 25 bảng đều có `COUNT(*) >= 5` (`THROW` nếu thiếu bảng nào).
    - Khẳng định vế toàn phần 8A: 0 `USER` thiếu bảng con đúng `Role`, 0 `ASSESSMENT` thiếu bảng con đúng `Assessment_Type`.
    - Khẳng định 0 sai lệch giữa `ANSWER.Earned_Score` vs `V_ANSWER_EXPECTED`, và `ATTEMPT.Score` vs `V_ATTEMPT_EXPECTED`.
@@ -140,7 +140,7 @@
 | `(ASM003, USR005, 1)` | `#2` | `4.00` | `#1, #2` | `6.00` | `10.00` | Đạt đủ |
 | `(ASM003, USR006, 1)` | `#2` | `4.00` | `#1, #2, #3` *(chọn thừa)* | `0.00` | `4.00` | Chọn thừa Multiple_Choice = 0 → trượt `4.00 < 6.00` |
 | `(ASM005, USR005, 1)` | `#1` | `4.00` | `#2, #3` | `6.00` | `10.00` | Đạt đủ |
-| `(ASM005, USR004, 1)` *(Pha 7)* | `#1` | `4.00` | *(chưa làm)* | — | `4.00` | `Submit_Time IS NULL` → Hàm 2.4 không tính lượt này |
+| `(ASM005, USR004, 1)` *(ở `06_6`)* | `#1` | `4.00` | *(chưa làm)* | — | `4.00` | `Submit_Time IS NULL` → Hàm 2.4 không tính lượt này |
 
 ### 3.2 Kết quả Khóa học (`Final_Score`, `CourseCompletionTime` & `2.4b`)
 
@@ -157,17 +157,19 @@
 | `(USR001, CRS004)` (`Paid`) | `0.00` *(chưa làm)* | `6.00` *(8.00 phạt 25%)* | **`0.3000`** | — | Không đạt (`In_Progress`) |
 | `(USR004, CRS001)` (`Dropped`) | — | — | **`0.0000`** | — | `Dropped` — bị chặn |
 
-### 3.3 Thống kê `V_STUDENT_STATS` Sau Pha 7
+### 3.3 Thống kê `V_STUDENT_STATS` Sau khi Nạp Đủ `06_7`
 
 - `USR001`: `(Enrolled = 3, Completed = 1)` | `USR002`: `(2, 1)` | `USR003`: `(2, 2)` | `USR004`: `(2, 0)` | `USR005`: `(2, 2)` | `USR006`: `(1, 0)`.
 
 ---
 
-## 4. Ma trận Kịch bản Trình diễn `sql/demo.sql`
+## 4. Ma trận Kịch bản Trình diễn `sql/demo.sql` (Nhâm phụ trách)
 
-> **Quy tắc `run-sql.mjs`:** Runner thoát ngay ở lỗi SQL đầu tiên (`process.exit(1)`). Do đó trong `demo.sql`:
-> - Mọi ca test **vi phạm (âm)** BẮT BUỘC bọc trong `BEGIN TRY ... END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; PRINT ERROR_MESSAGE(); END CATCH`.
-> - Mọi ca test **ghi dữ liệu hợp lệ (dương)** BẮT BUỘC bọc trong `BEGIN TRAN ... ROLLBACK;` để giữ nguyên trạng thái dữ liệu mẫu sạch sau khi demo.
+> **Quy tắc `run-sql.mjs` & Phân công kiểm thử:**
+> - `sql/demo.sql` do **Nhâm** tổng hợp làm kịch bản trình diễn vấn đáp tổng thể (`npm run db -- demo`); mỗi thành viên tự sở hữu bộ kiểm thử tự động riêng tại `sql/test_g01.sql`..`sql/test_g05.sql` (chi tiết từng TC xem [`docs/TESTCASES.md`](TESTCASES.md)).
+> - Runner thoát ngay ở lỗi SQL đầu tiên (`process.exit(1)`). Do đó trong `demo.sql` cũng như các file `test_g0*.sql`:
+>   - Mọi ca test **vi phạm (âm)** BẮT BUỘC bọc trong `BEGIN TRY ... END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; PRINT ERROR_MESSAGE(); END CATCH`.
+>   - Mọi ca test **ghi dữ liệu hợp lệ (dương)** BẮT BUỘC bọc trong `BEGIN TRAN ... ROLLBACK;` để giữ nguyên trạng thái dữ liệu mẫu sạch sau khi demo.
 
 | Hạng mục | Ca dương (`BEGIN TRAN ... ROLLBACK` / `SELECT`) | Ca âm (`BEGIN TRY ... BEGIN CATCH`) |
 |---|---|---|
