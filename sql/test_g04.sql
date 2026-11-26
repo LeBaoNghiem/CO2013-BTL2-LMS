@@ -17,8 +17,9 @@ DECLARE @Results TABLE (
     Status VARCHAR(10),
     Detail NVARCHAR(400)
 );
-DECLARE @SubPass INT;
-DECLARE @SubFail NVARCHAR(350);
+DECLARE @SubPass   INT;
+DECLARE @SubFail   NVARCHAR(350);
+DECLARE @SetupDone BIT;
 
 -- =====================================================================
 -- 1. DDL Nhóm 1 — 13 bảng (01_1_tables_g04.sql: TC-G04-DDL-01..04)
@@ -259,6 +260,14 @@ BEGIN TRY
     DELETE FROM dbo.ANSWER_OPTION WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1 AND Question_Order=2 AND Option_Order=3;
     IF (SELECT Score FROM dbo.ATTEMPT WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1) <> 10.00 SET @Ok222 = 0;
 
+    -- UPDATE ANSWER_OPTION Q1 từ đáp án đúng #2 -> sai #3 (Score 10 -> 6), rồi sửa lại #2 (6 -> 10)
+    UPDATE dbo.ANSWER_OPTION SET Option_Order = 3
+    WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1 AND Question_Order=1 AND Option_Order=2;
+    IF (SELECT Score FROM dbo.ATTEMPT WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1) <> 6.00 SET @Ok222 = 0;
+    UPDATE dbo.ANSWER_OPTION SET Option_Order = 2
+    WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1 AND Question_Order=1 AND Option_Order=3;
+    IF (SELECT Score FROM dbo.ATTEMPT WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1) <> 10.00 SET @Ok222 = 0;
+
     -- Xóa ANSWER Q1 (phải xóa ANSWER_OPTION Q1 trước do NO ACTION) -> Score=6.00
     DELETE FROM dbo.ANSWER_OPTION WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1 AND Question_Order=1;
     DELETE FROM dbo.ANSWER WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1 AND Question_Order=1;
@@ -266,7 +275,7 @@ BEGIN TRY
     IF (SELECT Academic_Status FROM dbo.ENROLLMENT WHERE Student_ID='USR001' AND Course_ID='CRS002') <> N'In_Progress' SET @Ok222 = 0;
 
     IF @Ok222 = 1
-        INSERT INTO @Results VALUES ('TC-G04-TRG222-01', 'PASS', N'Dây chuyền 2.2.2 tự tính chuẩn xác 0->4->4->10->4->10->6.');
+        INSERT INTO @Results VALUES ('TC-G04-TRG222-01', 'PASS', N'Dây chuyền 2.2.2 tự tính chuẩn xác qua INSERT/UPDATE/DELETE (0->4->4->10->4->10->6->10->6).');
     ELSE
         INSERT INTO @Results VALUES ('TC-G04-TRG222-01', 'FAIL', N'Sai giá trị trung gian của Earned_Score hoặc Score.');
     ROLLBACK TRAN;
@@ -294,46 +303,61 @@ BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubP
 INSERT INTO @Results VALUES ('TC-G04-TRG222-03', CASE WHEN @SubPass = 2 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 2 THEN N'Chặn ghi đè ATTEMPT.Score trái công thức.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G04-TRG16-01: khóa sửa ANSWER/ANSWER_OPTION sau khi ATTEMPT đã nộp
+-- TC-G04-TRG16-01: khóa sửa ANSWER_OPTION / chèn thêm ANSWER / gỡ nộp ATTEMPT sau khi đã nộp
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ANSWER_OPTION VALUES ('ASM001','USR001',2,1,2); SET @SubFail += N' [INS Option]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [INS_AO ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY BEGIN TRAN; DELETE FROM dbo.ANSWER_OPTION WHERE Assessment_ID='ASM001' AND Student_ID='USR001' AND Attempt_Order=2 AND Question_Order=1 AND Option_Order=1; SET @SubFail += N' [DEL Option]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [DEL_AO ',ERROR_NUMBER(),']'); END CATCH;
-BEGIN TRY BEGIN TRAN; UPDATE dbo.ANSWER SET Question_Order = 2 WHERE Assessment_ID='ASM001' AND Student_ID='USR001' AND Attempt_Order=2 AND Question_Order=1; SET @SubFail += N' [UPD Answer]'; ROLLBACK TRAN; END TRY
-BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [UPD_A ',ERROR_NUMBER(),']'); END CATCH;
-BEGIN TRY BEGIN TRAN; DELETE FROM dbo.ANSWER WHERE Assessment_ID='ASM001' AND Student_ID='USR001' AND Attempt_Order=2 AND Question_Order=2; SET @SubFail += N' [DEL Answer]'; ROLLBACK TRAN; END TRY
-BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [DEL_A ',ERROR_NUMBER(),']'); END CATCH;
+BEGIN TRY
+    SET @SetupDone = 0;
+    BEGIN TRAN;
+    INSERT INTO dbo.ATTEMPT (Assessment_ID, Student_ID, Attempt_Order, Start_Time, Submit_Time) VALUES ('ASM003','USR001',1,'2026-09-10 10:00:00',NULL);
+    INSERT INTO dbo.ANSWER (Assessment_ID, Student_ID, Attempt_Order, Question_Order) VALUES ('ASM003','USR001',1,1);
+    INSERT INTO dbo.ANSWER_OPTION VALUES ('ASM003','USR001',1,1,2);
+    UPDATE dbo.ATTEMPT SET Submit_Time = '2026-09-10 10:15:00' WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1;
+    SET @SetupDone = 1;
+    INSERT INTO dbo.ANSWER (Assessment_ID, Student_ID, Attempt_Order, Question_Order) VALUES ('ASM003','USR001',1,2);
+    SET @SubFail += N' [INS Answer sau nộp]';
+    ROLLBACK TRAN;
+END TRY
+BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [INS_A setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),']'); END CATCH;
+BEGIN TRY BEGIN TRAN; UPDATE dbo.ATTEMPT SET Submit_Time = NULL WHERE Assessment_ID='ASM001' AND Student_ID='USR001' AND Attempt_Order=2; SET @SubFail += N' [Gỡ nộp Submit_Time=NULL]'; ROLLBACK TRAN; END TRY
+BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [UNSUB ',ERROR_NUMBER(),']'); END CATCH;
 INSERT INTO @Results VALUES ('TC-G04-TRG16-01', CASE WHEN @SubPass = 4 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 4 THEN N' chặn đủ 4 DML trên bài thi đã nộp.' ELSE LEFT(@SubFail, 400) END);
+    CASE WHEN @SubPass = 4 THEN N' chặn đủ 4 thao tác trên bài thi đã nộp (INS/DEL AO, INS Answer, gỡ Submit_Time).' ELSE LEFT(@SubFail, 400) END);
 
 -- TC-G04-TRG16-02: Single_Choice tối đa 1 phương án (đơn dòng & đa dòng)
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ANSWER_OPTION VALUES ('ASM005','USR004',1,1,2); SET @SubFail += N' [Single_Choice +1 opt]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [SC1 ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     INSERT INTO dbo.ATTEMPT (Assessment_ID, Student_ID, Attempt_Order, Start_Time, Submit_Time) VALUES ('ASM003','USR001',1,'2026-09-10 10:00:00',NULL);
     INSERT INTO dbo.ANSWER (Assessment_ID, Student_ID, Attempt_Order, Question_Order) VALUES ('ASM003','USR001',1,1);
+    SET @SetupDone = 1;
     INSERT INTO dbo.ANSWER_OPTION VALUES ('ASM003','USR001',1,1,1), ('ASM003','USR001',1,1,2); -- chèn 2 dòng cùng lúc
     SET @SubFail += N' [Single_Choice multi-row insert]';
     ROLLBACK TRAN;
 END TRY
-BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [SC2 ',ERROR_NUMBER(),']'); END CATCH;
+BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [SC2 setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),']'); END CATCH;
 INSERT INTO @Results VALUES ('TC-G04-TRG16-02', CASE WHEN @SubPass = 2 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 2 THEN N'Chặn Single_Choice >1 lựa chọn cả đơn dòng & đa dòng.' ELSE LEFT(@SubFail, 400) END);
 
 -- TC-G04-TRG16-03: Chặn nộp bài khi có ANSWER chưa chọn ANSWER_OPTION nào
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     INSERT INTO dbo.ATTEMPT (Assessment_ID, Student_ID, Attempt_Order, Start_Time, Submit_Time) VALUES ('ASM003','USR001',1,'2026-09-10 10:00:00',NULL);
     INSERT INTO dbo.ANSWER (Assessment_ID, Student_ID, Attempt_Order, Question_Order) VALUES ('ASM003','USR001',1,1);
+    SET @SetupDone = 1;
     UPDATE dbo.ATTEMPT SET Submit_Time = '2026-09-10 10:15:00' WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1;
     SET @SubFail = N'Cho nộp lượt thi có ANSWER rỗng.';
     ROLLBACK TRAN;
 END TRY
-BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass=1; ELSE SET @SubFail=CONCAT(N'Msg ',ERROR_NUMBER(),N': ',ERROR_MESSAGE()); END CATCH;
+BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass=1; ELSE SET @SubFail=CONCAT(N'setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),N': ',ERROR_MESSAGE()); END CATCH;
 INSERT INTO @Results VALUES ('TC-G04-TRG16-03', CASE WHEN @SubPass = 1 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 1 THEN N'Chặn nộp bài khi tồn tại ANSWER không có ANSWER_OPTION.' ELSE LEFT(@SubFail, 400) END);
 
@@ -361,7 +385,7 @@ BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubP
 INSERT INTO @Results VALUES ('TC-G04-TRG11-02', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 3 THEN N' chặn Start_Time < Enrollment_Date, < Open_Time, >= Deadline.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G04-TRG11-03: biên DATEADD Duration (09:40:01 vs 09:40:00), > Deadline & khóa PK Attempt_Order
+-- TC-G04-TRG11-03: biên DATEADD Duration (09:40:01 vs 09:40:00), > Deadline, cấm INSERT thẳng đã nộp & khóa PK Attempt_Order
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
     BEGIN TRAN;
@@ -380,25 +404,36 @@ BEGIN TRY
 END TRY
 BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; SET @SubFail += CONCAT(N' [DurExact ',ERROR_NUMBER(),N': ',LEFT(ERROR_MESSAGE(),80),']'); END CATCH;
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     INSERT INTO dbo.ATTEMPT (Assessment_ID,Student_ID,Attempt_Order,Start_Time,Submit_Time) VALUES ('ASM003','USR001',1,'2026-10-20 23:40:00',NULL);
     INSERT INTO dbo.ANSWER (Assessment_ID,Student_ID,Attempt_Order,Question_Order) VALUES ('ASM003','USR001',1,1);
     INSERT INTO dbo.ANSWER_OPTION VALUES ('ASM003','USR001',1,1,2);
+    SET @SetupDone = 1;
     UPDATE dbo.ATTEMPT SET Submit_Time = '2026-10-20 23:59:01' WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1;
     SET @SubFail += N' [Nộp sau Deadline 1s]';
     ROLLBACK TRAN;
 END TRY
-BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [Dead+1s ',ERROR_NUMBER(),']'); END CATCH;
+BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [Dead+1s setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     INSERT INTO dbo.ATTEMPT (Assessment_ID,Student_ID,Attempt_Order,Start_Time,Submit_Time) VALUES ('ASM003','USR001',1,'2026-09-10 10:00:00',NULL);
+    SET @SetupDone = 1;
     UPDATE dbo.ATTEMPT SET Attempt_Order = 2 WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1;
     SET @SubFail += N' [Đổi PK Attempt_Order]';
     ROLLBACK TRAN;
 END TRY
-BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [PK ',ERROR_NUMBER(),']'); END CATCH;
-INSERT INTO @Results VALUES ('TC-G04-TRG11-03', CASE WHEN @SubPass = 4 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 4 THEN N'Đúng biên DATEADD (09:40:00 qua / 09:40:01 chặn), Deadline và khóa PK.' ELSE LEFT(@SubFail, 400) END);
+BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [PK setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),']'); END CATCH;
+BEGIN TRY
+    BEGIN TRAN;
+    INSERT INTO dbo.ATTEMPT (Assessment_ID,Student_ID,Attempt_Order,Start_Time,Submit_Time) VALUES ('ASM003','USR001',1,'2026-09-10 10:00:00','2026-09-10 10:15:00');
+    SET @SubFail += N' [INSERT thẳng Submit_Time<>NULL]';
+    ROLLBACK TRAN;
+END TRY
+BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [InsSub ',ERROR_NUMBER(),']'); END CATCH;
+INSERT INTO @Results VALUES ('TC-G04-TRG11-03', CASE WHEN @SubPass = 5 THEN 'PASS' ELSE 'FAIL' END,
+    CASE WHEN @SubPass = 5 THEN N'Đúng biên DATEADD (09:40:00 qua / 09:40:01 chặn), Deadline, cấm INSERT đã nộp và khóa PK.' ELSE LEFT(@SubFail, 400) END);
 
 -- =====================================================================
 -- 4. Kiểm tra Dữ liệu Mẫu Pha 06_1 & 06_6 (TC-G04-DAT-01)
@@ -437,13 +472,18 @@ BEGIN CATCH
 END CATCH;
 
 -- =====================================================================
--- Tổng kết
+-- Tổng kết (Tách 2 batch GO để luôn in đủ bảng kết quả trước khi THROW 59999)
 -- =====================================================================
-SELECT TC_ID, Status, Detail FROM @Results;
+DROP TABLE IF EXISTS #TestSummary;
+SELECT TC_ID, Status, Detail INTO #TestSummary FROM @Results;
+SELECT TC_ID, Status, Detail FROM #TestSummary;
+GO
 
-DECLARE @Total  INT = (SELECT COUNT(*) FROM @Results);
-DECLARE @Failed INT = (SELECT COUNT(*) FROM @Results WHERE Status <> 'PASS');
+SET NOCOUNT ON;
+DECLARE @Total  INT = (SELECT COUNT(*) FROM #TestSummary);
+DECLARE @Failed INT = (SELECT COUNT(*) FROM #TestSummary WHERE Status <> 'PASS');
 PRINT CONCAT(N'=== KẾT QUẢ test_g04: ', @Total - @Failed, N'/', @Total, N' PASS ===');
+DROP TABLE IF EXISTS #TestSummary;
 IF @Failed > 0
     THROW 59999, N'Có testcase thất bại trong test_g04.sql. Xem bảng kết quả ở trên.', 1;
 GO

@@ -23,7 +23,7 @@ GO
 
 CREATE OR ALTER FUNCTION dbo.ufn_Course_Publish_Violations
 (
-    @Course_ID VARCHAR(20)
+    @Course_ID VARCHAR(50)
 )
 RETURNS TABLE
 AS
@@ -56,7 +56,22 @@ RETURN
     JOIN dbo.ORGANIZATION AS o
       ON o.Organization_ID = c.Organization_ID
     WHERE c.Course_ID = @Course_ID
-      AND (o.Coordinator_ID IS NULL OR o.Coordinator_Start_Date IS NULL)
+      AND (
+          o.Coordinator_ID IS NULL
+          OR o.Coordinator_Start_Date IS NULL
+          OR NOT EXISTS (
+              SELECT 1
+              FROM dbo.COURSE AS c2
+              WHERE c2.Organization_ID = o.Organization_ID
+                AND c2.Lecturer_ID = o.Coordinator_ID
+          )
+          OR o.Coordinator_Start_Date < (
+              SELECT MIN(c3.Creation_Date)
+              FROM dbo.COURSE AS c3
+              WHERE c3.Organization_ID = o.Organization_ID
+                AND c3.Lecturer_ID = o.Coordinator_ID
+          )
+      )
 
     UNION ALL
 
@@ -105,27 +120,30 @@ RETURN
 
     UNION ALL
 
-    -- 5. Tổng trọng số Weight của mọi ASSESSMENT phải bằng 1.0 (dung sai 0.0001)
+    -- 5. Tổng trọng số Weight của mọi ASSESSMENT phải trong [0.9999, 1.0000] (không vượt 1.0)
     SELECT
         'WEIGHT-SUM',
         CAST(a.Course_ID AS VARCHAR(50)),
         N'Tổng trọng số Weight các bài đánh giá hiện là '
             + CONVERT(NVARCHAR(20), SUM(CAST(a.Weight AS DECIMAL(10, 4))))
-            + N', bắt buộc bằng 1.0000 (dung sai 0.0001) khi xuất bản.'
+            + N', bắt buộc bằng 1.0000 (chấp nhận làm tròn xuống 0.9999, không vượt 1.0000) khi xuất bản.'
     FROM dbo.ASSESSMENT AS a
     WHERE a.Course_ID = @Course_ID
     GROUP BY a.Course_ID
     HAVING COUNT(*) > 0
-       AND ABS(SUM(CAST(a.Weight AS DECIMAL(10, 4))) - 1.0000) > 0.0001
+       AND (
+           SUM(CAST(a.Weight AS DECIMAL(10, 4))) < 0.9999
+           OR SUM(CAST(a.Weight AS DECIMAL(10, 4))) > 1.0000
+       )
 
     UNION ALL
 
-    -- 6. 8A toàn phần: Mỗi ASSESSMENT phải có đúng bản ghi lớp con tương ứng trong QUIZ hoặc ASSIGNMENT
+    -- 6. 8A toàn phần & rời nhau: Mỗi ASSESSMENT phải có đúng 1 bản ghi lớp con tương ứng trong QUIZ hoặc ASSIGNMENT
     SELECT
         'ASSESSMENT-SUBCLASS',
         CAST(a.Assessment_ID AS VARCHAR(50)),
         N'Bài đánh giá ' + a.Assessment_ID + N' (loại ' + a.Assessment_Type
-            + N') chưa có bản ghi lớp con tương ứng trong QUIZ/ASSIGNMENT (8A).'
+            + N') chưa có đúng 1 bản ghi lớp con tương ứng trong QUIZ/ASSIGNMENT (8A).'
     FROM dbo.ASSESSMENT AS a
     LEFT JOIN dbo.QUIZ AS qz
            ON qz.Assessment_ID = a.Assessment_ID
@@ -135,6 +153,7 @@ RETURN
       AND (
           (a.Assessment_Type = N'Quiz' AND qz.Assessment_ID IS NULL)
           OR (a.Assessment_Type = N'Assignment' AND asg.Assessment_ID IS NULL)
+          OR (qz.Assessment_ID IS NOT NULL AND asg.Assessment_ID IS NOT NULL)
       )
 
     UNION ALL
