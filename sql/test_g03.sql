@@ -18,8 +18,9 @@ DECLARE @Results TABLE (
     Status VARCHAR(10),
     Detail NVARCHAR(400)
 );
-DECLARE @SubPass INT;
-DECLARE @SubFail NVARCHAR(350);
+DECLARE @SubPass   INT;
+DECLARE @SubFail   NVARCHAR(350);
+DECLARE @SetupDone BIT;
 
 -- =====================================================================
 -- 1. Functions 02_functions.sql (TC-G03-FN-01, FN24A-01..02, FN24B-01)
@@ -89,9 +90,9 @@ BEGIN TRY
 
     IF @R1 = N'ELIGIBLE'
        AND @R2 LIKE N'AUDIT_ONLY:%'
-       AND @R3 <> N'ELIGIBLE' AND @R3 NOT LIKE N'AUDIT_ONLY:%' AND @R3 NOT LIKE N'INVALID:%'
-       AND @R4 <> N'ELIGIBLE' AND @R4 NOT LIKE N'AUDIT_ONLY:%' AND @R4 NOT LIKE N'INVALID:%'
-       AND @R5 <> N'ELIGIBLE' AND @R5 NOT LIKE N'AUDIT_ONLY:%' AND @R5 NOT LIKE N'INVALID:%'
+       AND LEN(LTRIM(RTRIM(COALESCE(@R3, N'')))) > 0 AND @R3 <> N'ELIGIBLE' AND @R3 NOT LIKE N'AUDIT_ONLY:%' AND @R3 NOT LIKE N'INVALID:%'
+       AND LEN(LTRIM(RTRIM(COALESCE(@R4, N'')))) > 0 AND @R4 <> N'ELIGIBLE' AND @R4 NOT LIKE N'AUDIT_ONLY:%' AND @R4 NOT LIKE N'INVALID:%'
+       AND LEN(LTRIM(RTRIM(COALESCE(@R5, N'')))) > 0 AND @R5 <> N'ELIGIBLE' AND @R5 NOT LIKE N'AUDIT_ONLY:%' AND @R5 NOT LIKE N'INVALID:%'
        AND @S1 LIKE N'INVALID:%' AND @S2 LIKE N'INVALID:%' AND @S3 LIKE N'INVALID:%'
         INSERT INTO @Results VALUES ('TC-G03-FN24B-01', 'PASS', N'2.4b phân tách chuẩn ELIGIBLE, AUDIT_ONLY, lý do trượt/Dropped và INVALID.');
     ELSE
@@ -131,6 +132,7 @@ BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPas
 
 -- Ca 2 (âm INSERT): hoàn tất (USR001, CRS002) lúc 2026-09-21 16:30:00 rồi thử cấp lúc 16:29:59
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     UPDATE dbo.VIEWS_LECTURE SET Progress = 100, Completion_Date = '2026-09-21' WHERE Student_ID='USR001' AND Lecture_ID='LEC003';
     INSERT INTO dbo.VIEWS_LECTURE VALUES ('USR001','LEC004',100,'2026-09-21');
@@ -140,11 +142,12 @@ BEGIN TRY
     UPDATE dbo.ATTEMPT SET Submit_Time='2026-09-21 10:15:00' WHERE Assessment_ID='ASM003' AND Student_ID='USR001' AND Attempt_Order=1;
     INSERT INTO dbo.SUBMISSION VALUES ('ASM004','USR001',1,'2026-09-21 11:00:00','https://sub.vn/1',9.00,N'Tốt','2026-09-21 16:30:00','USR008');
     UPDATE dbo.ENROLLMENT SET Academic_Status = N'Completed' WHERE Student_ID='USR001' AND Course_ID='CRS002';
+    SET @SetupDone = 1;
     INSERT INTO dbo.CERTIFICATE VALUES ('CRTT05','2026-09-21 16:29:59','https://verify.lms.edu.vn/CRTT05','USR001','CRS002');
     SET @SubFail+=N' [INSERT CRTT05 sớm 1s]';
     ROLLBACK TRAN;
 END TRY
-BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [I_Early ',ERROR_NUMBER(),N': ',LEFT(ERROR_MESSAGE(),80),']'); END CATCH;
+BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [I_Early setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),N': ',LEFT(ERROR_MESSAGE(),80),']'); END CATCH;
 
 -- Ca 3 (dương INSERT): cùng điều kiện trên, cấp đúng biên 2026-09-21 16:30:00
 BEGIN TRY
@@ -176,7 +179,7 @@ BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPas
 INSERT INTO @Results VALUES ('TC-G03-TRG10-04', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 3 THEN N'Khóa sửa Certificate_ID/Student_ID/Course_ID.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G03-TRG13-01: SUBMISSION (8 ca âm)
+-- TC-G03-TRG13-01: SUBMISSION (9 ca âm)
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.SUBMISSION VALUES ('ASM002','USR004',1,'2026-09-05 10:00:00','https://s.vn/1',NULL,NULL,NULL,NULL); SET @SubFail+=N' [Dropped]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [S1 ',ERROR_NUMBER(),']'); END CATCH;
@@ -192,10 +195,12 @@ BEGIN TRY BEGIN TRAN; UPDATE dbo.SUBMISSION SET Grade=10.50,Feedback=N'Vượt M
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [S6 ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY BEGIN TRAN; UPDATE dbo.SUBMISSION SET Content_Link='https://tamper.vn/new' WHERE Assessment_ID='ASM002' AND Student_ID='USR001' AND Submission_Order=2; SET @SubFail+=N' [Sửa Link sau chấm]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [S7 ',ERROR_NUMBER(),']'); END CATCH;
-BEGIN TRY BEGIN TRAN; UPDATE dbo.SUBMISSION SET Submission_Order=2 WHERE Assessment_ID='ASM006' AND Student_ID='USR004' AND Submission_Order=1; SET @SubFail+=N' [Đổi PK SubOrder]'; ROLLBACK TRAN; END TRY
+BEGIN TRY BEGIN TRAN; UPDATE dbo.SUBMISSION SET Submit_Time='2026-09-06 13:00:00' WHERE Assessment_ID='ASM002' AND Student_ID='USR001' AND Submission_Order=2; SET @SubFail+=N' [Sửa Submit_Time sau chấm]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [S8 ',ERROR_NUMBER(),']'); END CATCH;
-INSERT INTO @Results VALUES ('TC-G03-TRG13-01', CASE WHEN @SubPass = 8 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 8 THEN N' chặn đủ 8 ca vi phạm SUBMISSION.' ELSE LEFT(@SubFail, 400) END);
+BEGIN TRY BEGIN TRAN; UPDATE dbo.SUBMISSION SET Submission_Order=2 WHERE Assessment_ID='ASM006' AND Student_ID='USR004' AND Submission_Order=1; SET @SubFail+=N' [Đổi PK SubOrder]'; ROLLBACK TRAN; END TRY
+BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [S9 ',ERROR_NUMBER(),']'); END CATCH;
+INSERT INTO @Results VALUES ('TC-G03-TRG13-01', CASE WHEN @SubPass = 9 THEN 'PASS' ELSE 'FAIL' END,
+    CASE WHEN @SubPass = 9 THEN N' chặn đủ 9 ca vi phạm SUBMISSION.' ELSE LEFT(@SubFail, 400) END);
 
 -- TC-G03-TRG13-02: Chấm bài hợp lệ trên (ASM006, USR004, 1)
 BEGIN TRY
@@ -234,13 +239,18 @@ BEGIN CATCH
 END CATCH;
 
 -- =====================================================================
--- Tổng kết
+-- Tổng kết (Tách 2 batch GO để luôn in đủ bảng kết quả trước khi THROW 59999)
 -- =====================================================================
-SELECT TC_ID, Status, Detail FROM @Results;
+DROP TABLE IF EXISTS #TestSummary;
+SELECT TC_ID, Status, Detail INTO #TestSummary FROM @Results;
+SELECT TC_ID, Status, Detail FROM #TestSummary;
+GO
 
-DECLARE @Total  INT = (SELECT COUNT(*) FROM @Results);
-DECLARE @Failed INT = (SELECT COUNT(*) FROM @Results WHERE Status <> 'PASS');
+SET NOCOUNT ON;
+DECLARE @Total  INT = (SELECT COUNT(*) FROM #TestSummary);
+DECLARE @Failed INT = (SELECT COUNT(*) FROM #TestSummary WHERE Status <> 'PASS');
 PRINT CONCAT(N'=== KẾT QUẢ test_g03: ', @Total - @Failed, N'/', @Total, N' PASS ===');
+DROP TABLE IF EXISTS #TestSummary;
 IF @Failed > 0
     THROW 59999, N'Có testcase thất bại trong test_g03.sql. Xem bảng kết quả ở trên.', 1;
 GO

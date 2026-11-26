@@ -18,8 +18,9 @@ DECLARE @Results TABLE (
     Status VARCHAR(10),
     Detail NVARCHAR(400)
 );
-DECLARE @SubPass INT;
-DECLARE @SubFail NVARCHAR(350);
+DECLARE @SubPass   INT;
+DECLARE @SubFail   NVARCHAR(350);
+DECLARE @SetupDone BIT;
 
 -- =====================================================================
 -- 1. DDL Nhóm 2 — 12 bảng (01_2_tables_g02.sql: TC-G02-DDL-01..03)
@@ -49,7 +50,7 @@ BEGIN TRY
         JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
         WHERE c.object_id = OBJECT_ID('dbo.ANSWER') AND c.name = 'Earned_Score'
           AND ty.name = 'decimal' AND c.precision = 6 AND c.scale = 2 AND c.is_nullable = 0
-          AND dc.[definition] LIKE '%0%'
+          AND REPLACE(REPLACE(dc.[definition], '(', ''), ')', '') IN ('0', '0.0', '0.00')
     ) THEN 1 ELSE 0 END;
     DECLARE @ScoreOk BIT = CASE WHEN EXISTS (
         SELECT 1 FROM sys.columns c
@@ -57,7 +58,7 @@ BEGIN TRY
         JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
         WHERE c.object_id = OBJECT_ID('dbo.ATTEMPT') AND c.name = 'Score'
           AND ty.name = 'decimal' AND c.precision = 6 AND c.scale = 2 AND c.is_nullable = 0
-          AND dc.[definition] LIKE '%0%'
+          AND REPLACE(REPLACE(dc.[definition], '(', ''), ')', '') IN ('0', '0.0', '0.00')
     ) THEN 1 ELSE 0 END;
 
     IF @FoundCnt = 12 AND @BadFKCnt = 0 AND @EarnedOk = 1 AND @ScoreOk = 1
@@ -159,14 +160,14 @@ BEGIN CATCH
     INSERT INTO @Results VALUES ('TC-G02-TRG221-01', 'FAIL', LEFT(CONCAT(N'Msg ', ERROR_NUMBER(), N': ', ERROR_MESSAGE()), 400));
 END CATCH;
 
--- TC-G02-TRG221-02: chặn ghi danh vào khóa Draft CRS006
+-- TC-G02-TRG221-02: chặn ghi danh vào khóa Draft CRS006 (dùng USR003 đã xong CRS002 để tách biệt với )
 SET @SubPass = 0; SET @SubFail = N'';
-BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ENROLLMENT (Student_ID,Course_ID,Enrollment_Date,Enrollment_Type) VALUES ('USR001','CRS006','2026-09-15',N'Paid'); SET @SubFail=N'Cho ghi danh khóa Draft CRS006.'; ROLLBACK TRAN; END TRY
+BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ENROLLMENT (Student_ID,Course_ID,Enrollment_Date,Enrollment_Type) VALUES ('USR003','CRS006','2026-09-15',N'Paid'); SET @SubFail=N'Cho ghi danh khóa Draft CRS006.'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass=1; ELSE SET @SubFail=CONCAT(N'Msg ',ERROR_NUMBER(),N': ',ERROR_MESSAGE()); END CATCH;
 INSERT INTO @Results VALUES ('TC-G02-TRG221-02', CASE WHEN @SubPass = 1 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 1 THEN N'Chặn ghi danh vào khóa Draft.' ELSE LEFT(@SubFail, 400) END);
+    CASE WHEN @SubPass = 1 THEN N'Chặn ghi danh vào khóa Draft (độc lập ).' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G02-TRG221-03: thiếu/Dropped môn tiên quyết
+-- TC-G02-TRG221-03: thiếu/Dropped môn tiên quyết + đa dòng trộn hợp lệ/vi phạm (set-based)
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ENROLLMENT (Student_ID,Course_ID,Enrollment_Date,Enrollment_Type) VALUES ('USR006','CRS004','2026-09-15',N'Paid'); SET @SubFail+=N' [USR006 chưa học CRS001]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [PR1 ',ERROR_NUMBER(),']'); END CATCH;
@@ -174,10 +175,18 @@ BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ENROLLMENT (Student_ID,Course_ID,Enrollmen
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [PR2 ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ENROLLMENT (Student_ID,Course_ID,Enrollment_Date,Enrollment_Type) VALUES ('USR001','CRS005','2026-09-15',N'Paid'); SET @SubFail+=N' [USR001 thiếu CRS003 cho CRS005]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [PR3 ',ERROR_NUMBER(),']'); END CATCH;
-INSERT INTO @Results VALUES ('TC-G02-TRG221-03', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 3 THEN N' chặn đủ 3 ca thiếu/Dropped tiên quyết.' ELSE LEFT(@SubFail, 400) END);
+BEGIN TRY
+    BEGIN TRAN;
+    INSERT INTO dbo.ENROLLMENT (Student_ID,Course_ID,Enrollment_Date,Enrollment_Type)
+    VALUES ('USR006','CRS001','2026-09-15',N'Paid'), ('USR006','CRS004','2026-09-15',N'Paid');
+    SET @SubFail+=N' [Multi-row mixed ]';
+    ROLLBACK TRAN;
+END TRY
+BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [PR4 ',ERROR_NUMBER(),']'); END CATCH;
+INSERT INTO @Results VALUES ('TC-G02-TRG221-03', CASE WHEN @SubPass = 4 THEN 'PASS' ELSE 'FAIL' END,
+    CASE WHEN @SubPass = 4 THEN N' chặn đủ 3 ca đơn dòng + 1 ca đa dòng trộn hợp lệ/vi phạm.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G02-TRG221-04: Financial_Aid & biên Decision_Date
+-- TC-G02-TRG221-04: Financial_Aid (cả INSERT lẫn UPDATE) & biên Decision_Date
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ENROLLMENT (Student_ID,Course_ID,Enrollment_Date,Enrollment_Type) VALUES ('USR004','CRS002','2026-09-10',N'Financial_Aid'); SET @SubFail+=N' [AID004 Pending]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [FA1 ',ERROR_NUMBER(),']'); END CATCH;
@@ -186,13 +195,25 @@ BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPas
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ENROLLMENT (Student_ID,Course_ID,Enrollment_Date,Enrollment_Type) VALUES ('USR006','CRS001','2026-09-10',N'Financial_Aid'); SET @SubFail+=N' [Không có FA]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [FA3 ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     INSERT INTO dbo.FINANCIAL_AID VALUES ('AIDT9',50.00,N'Approved',N'Cần hỗ trợ','2026-09-05','2026-09-10','USR006','CRS001','USR012');
+    SET @SetupDone = 1;
     INSERT INTO dbo.ENROLLMENT (Student_ID,Course_ID,Enrollment_Date,Enrollment_Type) VALUES ('USR006','CRS001','2026-09-09',N'Financial_Aid');
     SET @SubFail+=N' [EnrollDate < DecisionDate]';
     ROLLBACK TRAN;
 END TRY
-BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [FA4 ',ERROR_NUMBER(),']'); END CATCH;
+BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [FA4 setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),']'); END CATCH;
+BEGIN TRY
+    SET @SetupDone = 0;
+    BEGIN TRAN;
+    INSERT INTO dbo.ENROLLMENT (Student_ID,Course_ID,Enrollment_Date,Enrollment_Type) VALUES ('USR004','CRS002','2026-09-10',N'Paid');
+    SET @SetupDone = 1;
+    UPDATE dbo.ENROLLMENT SET Enrollment_Type = N'Financial_Aid' WHERE Student_ID='USR004' AND Course_ID='CRS002';
+    SET @SubFail+=N' [Lách qua UPDATE Paid->FA]';
+    ROLLBACK TRAN;
+END TRY
+BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [FA5 setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY
     BEGIN TRAN;
     INSERT INTO dbo.FINANCIAL_AID VALUES ('AIDT9',50.00,N'Approved',N'Cần hỗ trợ','2026-09-05','2026-09-10','USR006','CRS001','USR012');
@@ -201,16 +222,16 @@ BEGIN TRY
     ROLLBACK TRAN;
 END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; SET @SubFail+=CONCAT(N' [FA_Exact=',ERROR_NUMBER(),']'); END CATCH;
-INSERT INTO @Results VALUES ('TC-G02-TRG221-04', CASE WHEN @SubPass = 5 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 5 THEN N' chặn Pending/Rejected/NoFA/<Decision_Date và cho biên =Decision_Date.' ELSE LEFT(@SubFail, 400) END);
+INSERT INTO @Results VALUES ('TC-G02-TRG221-04', CASE WHEN @SubPass = 6 THEN 'PASS' ELSE 'FAIL' END,
+    CASE WHEN @SubPass = 6 THEN N' chặn Pending/Rejected/NoFA/<Decision_Date/UPDATE-bypass và cho biên =Decision_Date.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G02-TRG221-05: luồng trạng thái trên ENROLLMENT & PK lock
+-- TC-G02-TRG221-05: luồng trạng thái trên ENROLLMENT & PK lock (E3 dùng Audit USR003 để tách biệt khóa CERTIFICATE)
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ENROLLMENT VALUES ('USR006','CRS001','2026-09-10',N'Paid',N'Completed'); SET @SubFail+=N' [INSERT Completed]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [E1 ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY BEGIN TRAN; UPDATE dbo.ENROLLMENT SET Academic_Status = N'Completed' WHERE Student_ID='USR006' AND Course_ID='CRS002'; SET @SubFail+=N' [Completed dù rớt ASM003]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [E2 ',ERROR_NUMBER(),']'); END CATCH;
-BEGIN TRY BEGIN TRAN; UPDATE dbo.ENROLLMENT SET Academic_Status = N'In_Progress' WHERE Student_ID='USR001' AND Course_ID='CRS001'; SET @SubFail+=N' [Completed->In_Progress]'; ROLLBACK TRAN; END TRY
+BEGIN TRY BEGIN TRAN; UPDATE dbo.ENROLLMENT SET Academic_Status = N'In_Progress' WHERE Student_ID='USR003' AND Course_ID='CRS001'; SET @SubFail+=N' [Completed->In_Progress]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [E3 ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY BEGIN TRAN; UPDATE dbo.ENROLLMENT SET Academic_Status = N'In_Progress' WHERE Student_ID='USR004' AND Course_ID='CRS001'; SET @SubFail+=N' [Dropped->In_Progress]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [E4 ',ERROR_NUMBER(),']'); END CATCH;
@@ -246,13 +267,15 @@ INSERT INTO @Results VALUES ('TC-G02-TRG14-01', CASE WHEN @SubPass = 4 THEN 'PAS
 -- TC-G02-TRG08-01: PREREQUISITE CTE chu trình 3 tầng & khóa sau ENROLLMENT
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     INSERT INTO dbo.PREREQUISITE VALUES ('CRS006','CRS005'), ('CRS005','CRS007'); -- 3 khóa đều 0 ghi danh
+    SET @SetupDone = 1;
     INSERT INTO dbo.PREREQUISITE VALUES ('CRS007','CRS006'); -- khép chu trình 3 tầng
     SET @SubFail+=N' [Không bắt chu trình 3 tầng CTE]';
     ROLLBACK TRAN;
 END TRY
-BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [CTE ',ERROR_NUMBER(),']'); END CATCH;
+BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [CTE setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.PREREQUISITE VALUES ('CRS004','CRS002'); SET @SubFail+=N' [Thêm prereq cho CRS004 đã có Enroll]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [PrLock ',ERROR_NUMBER(),']'); END CATCH;
 INSERT INTO @Results VALUES ('TC-G02-TRG08-01', CASE WHEN @SubPass = 2 THEN 'PASS' ELSE 'FAIL' END,
@@ -274,23 +297,27 @@ INSERT INTO @Results VALUES ('TC-G02-TRG09-01', CASE WHEN @SubPass = 4 THEN 'PAS
 -- TC-G02-TRG02-01: SECTION PK lock, LECTURE Course_ID lock, xóa sole LECTURE Published bị TVF chặn, thêm mới cho phép
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     INSERT INTO dbo.SECTION VALUES ('CRS006',2,N'Tuần tạm');
+    SET @SetupDone = 1;
     UPDATE dbo.SECTION SET Section_Order = 3 WHERE Course_ID='CRS006' AND Section_Order=2;
     SET @SubFail+=N' [Đổi PK Section_Order]';
     ROLLBACK TRAN;
 END TRY
-BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [SEC ',ERROR_NUMBER(),']'); END CATCH;
+BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [SEC setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY BEGIN TRAN; UPDATE dbo.LECTURE SET Course_ID='CRS002', Section_Order=1 WHERE Lecture_ID='LEC009'; SET @SubFail+=N' [Đổi LECTURE.Course_ID]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [LEC_CRS ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     DELETE FROM dbo.LECTURE_MATERIAL WHERE Lecture_ID='LEC008';
+    SET @SetupDone = 1;
     DELETE FROM dbo.LECTURE WHERE Lecture_ID='LEC008'; -- CRS005 Published chỉ có 1 bài giảng
     SET @SubFail+=N' [Xóa bài giảng duy nhất của CRS005 Published]';
     ROLLBACK TRAN;
 END TRY
-BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [LEC_DEL ',ERROR_NUMBER(),']'); END CATCH;
+BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [LEC_DEL setup=',@SetupDone,N' Msg ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY
     BEGIN TRAN;
     INSERT INTO dbo.SECTION VALUES ('CRS001',3,N'Tuần mở rộng');
@@ -324,13 +351,19 @@ BEGIN CATCH
 END CATCH;
 
 -- =====================================================================
--- Tổng kết
+-- Tổng kết (Tách 2 batch GO để luôn in đủ bảng kết quả trước khi THROW 59999)
 -- =====================================================================
-SELECT TC_ID, Status, Detail FROM @Results;
+DROP TABLE IF EXISTS #TestSummary;
+SELECT TC_ID, Status, Detail INTO #TestSummary FROM @Results;
+SELECT TC_ID, Status, Detail FROM #TestSummary;
+GO
 
-DECLARE @Total  INT = (SELECT COUNT(*) FROM @Results);
-DECLARE @Failed INT = (SELECT COUNT(*) FROM @Results WHERE Status <> 'PASS');
+SET NOCOUNT ON;
+DECLARE @Total  INT = (SELECT COUNT(*) FROM #TestSummary);
+DECLARE @Failed INT = (SELECT COUNT(*) FROM #TestSummary WHERE Status <> 'PASS');
 PRINT CONCAT(N'=== KẾT QUẢ test_g02: ', @Total - @Failed, N'/', @Total, N' PASS ===');
+DROP TABLE IF EXISTS #TestSummary;
 IF @Failed > 0
     THROW 59999, N'Có testcase thất bại trong test_g02.sql. Xem bảng kết quả ở trên.', 1;
+GO
 GO

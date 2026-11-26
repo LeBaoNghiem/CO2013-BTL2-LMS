@@ -6,7 +6,7 @@
 
 ## 1. Quyết định Kiến trúc Đã Chốt (21/11)
 
-1. **Khớp 25 bảng của BTL 1 (`DB.pdf`):** Không đổi cấu trúc 25 bảng, khóa chính/khóa ngoại (tách riêng FK `STUDENT`/`COURSE` trên `CERTIFICATE`, không dùng FK kèm discriminator 8A), dùng `UQ_ORGANIZATION_Coordinator` (Filtered Unique Index) cho quan hệ `1:1` `COORDINATES`.
+1. **Khớp 25 bảng của BTL 1 (`DB.pdf`):** Giữ nguyên đúng 25 bảng, khóa chính/khóa ngoại (tách riêng FK `STUDENT`/`COURSE` trên `CERTIFICATE`, không dùng FK kèm discriminator 8A), dùng `UQ_ORGANIZATION_Coordinator` (Filtered Unique Index) cho quan hệ `1:1` `COORDINATES`, và **chỉ vật lý hóa tối thiểu 2 cột dẫn xuất** (`ANSWER.Earned_Score`, `ATTEMPT.Score`) để đáp ứng yêu cầu trigger dây chuyền 2 tầng của Mục 2.2.2 (giải thích rõ trong mục *Điều chỉnh so với BTL 1* của báo cáo).
 2. **Chốt lưu 2 cột dẫn xuất vật lý (`NOT NULL DEFAULT 0`):**
    - Lưu cột & trigger dây chuyền 2.2.2: `ANSWER.Earned_Score` → `ATTEMPT.Score` (bảo vệ theo giá trị bằng đối chiếu View `V_ANSWER_EXPECTED` và `V_ATTEMPT_EXPECTED`, không bypass theo người gọi).
    - Tính động (không lưu cột): `ENROLLMENT.Final_Score` (`dbo.ufn_Calc_Final_Score` — Hàm 2.4a dùng `CURSOR`), `STUDENT.Enrolled_Courses_Count` & `Completed_Courses_Count` (`dbo.V_STUDENT_STATS`), `QUIZ.Close_Time` (`dbo.V_QUIZ`), `VIEWS_LECTURE.Completion_Status` (`dbo.V_VIEWS_LECTURE`), cùng `dbo.ufn_Effective_Grade` và `dbo.ufn_Check_Certificate_Eligible` (Hàm 2.4b dùng `CURSOR`, trigger gọi lại).
@@ -108,12 +108,12 @@
 - [ ] **CV-12:** Chạy thông toàn chuỗi tích hợp `npm run db` và `npm run test:db` (81 SQL TC đều `PASS`)
 - [ ] **CV-13:** Hoàn thiện `sql/demo.sql` (`npm run db -- demo` chạy sạch, không làm biến đổi dữ liệu mẫu) → pass `TC-G04-DEMO-01`
 
-### Giai đoạn 4 — Hiện thực Ứng dụng Web (Thoát trần 70%)
-> **Yêu cầu chống rớt mốc 70% "CRUD thuần túy":** Tích hợp **Checklist Xuất bản** gọi `ufn_Course_Publish_Violations` + hiển thị lỗi nghiệp vụ từ trigger cạnh từng trường ở màn 3.1/3.2, và làm **Hồ sơ Học viên & Cấp chứng chỉ** gọi 2.4a/2.4b + kích hoạt trigger ở màn 3.3.
+### Giai đoạn 4 — Hiện thực Ứng dụng Web (Thoát trần 70% — Tách Router Đơn Chủ sở hữu)
+> **Yêu cầu chống rớt mốc 70% "CRUD thuần túy":** Tích hợp **Checklist Xuất bản** gọi `ufn_Course_Publish_Violations` + hiển thị lỗi nghiệp vụ từ trigger cạnh từng trường ở màn 3.1/3.2, và làm **Hồ sơ Học viên & Cấp chứng chỉ** gọi 2.4a/2.4b + kích hoạt trigger ở màn 3.3. Khung backend đã tách sẵn 3 router riêng (`app/routes/courses_crud.js` cho Nghiêm, `courses_search.js` cho Duy, `analytics.js` cho Bảo) theo hợp đồng `docs/SCHEMA_SPEC.md` §6 để 3 thành viên làm song song không xung đột.
 
-- [ ] **CV-14:** API & giao diện Mục **3.1** (Thêm/Sửa/Xóa khóa học gọi 2.1 + modal xác nhận xóa + Checklist Xuất bản) → pass `TC-G05-UI31`
-- [ ] **CV-15:** API & giao diện Mục **3.2** (Danh sách gọi 2.3a + tìm kiếm, lọc `WHERE`, sắp xếp tương tác phía client, nút Sửa/Xóa/Xuất bản gọi 3.1) → pass `TC-G01-UI32`
-- [ ] **CV-16:** API & giao diện Mục **3.3** (Thống kê gọi 2.3b + Hồ sơ điểm 2.4a & xét chứng chỉ 2.4b + nút Hoàn thành / Cấp chứng chỉ kích hoạt ) → pass `TC-G03-UI33`
+- [ ] **CV-14:** API (`app/routes/courses_crud.js`) & giao diện Mục **3.1** (Thêm/Sửa/Xóa khóa học gọi 2.1 + modal xác nhận xóa + Checklist Xuất bản) → pass `TC-G05-UI31`
+- [ ] **CV-15:** API (`app/routes/courses_search.js`) & giao diện Mục **3.2** (Danh sách gọi 2.3a + tìm kiếm, lọc `WHERE`, sắp xếp tương tác phía client, nút Sửa/Xóa/Xuất bản gọi 3.1) → pass `TC-G01-UI32`
+- [ ] **CV-16:** API (`app/routes/analytics.js`) & giao diện Mục **3.3** (Thống kê gọi 2.3b + Hồ sơ điểm 2.4a & xét chứng chỉ 2.4b + nút Hoàn thành / Cấp chứng chỉ kích hoạt ) → pass `TC-G03-UI33`
 
 ### Giai đoạn 5 — Báo cáo BTL2 LaTeX & Chuẩn bị Vấn đáp
 - [ ] **CV-17 (Nghiêm tổng hợp — mỗi TV viết phần mình):** Ghép thuyết minh BTL2, thêm mục **"Điều chỉnh so với BTL1"** giải thích lý do chỉ lưu 2 cột dẫn xuất & chuẩn hóa `DATETIME2(0)`, cập nhật bảng khai báo AI

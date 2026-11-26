@@ -109,10 +109,10 @@
      1. `INSERT ATTEMPT` (8 dòng) với **`Submit_Time = NULL`**.
      2. `INSERT ANSWER` (16 dòng, `Earned_Score` dùng `DEFAULT 0`).
      3. `INSERT ANSWER_OPTION` (24 dòng) — trigger 2.2.2 tự tính `Earned_Score` rồi cộng lên `ATTEMPT.Score`.
-     4. `UPDATE ATTEMPT SET Submit_Time = ...` cho cả 8 lượt thi.
+     4. `UPDATE ATTEMPT SET Submit_Time = ...` cho cả 8 lượt thi *(mọi mốc `Submit_Time` phải `<= CourseCompletionTime` tương ứng ở Bảng 3.2)*.
    - **1 lượt Quiz chưa nộp (ca biên):** `ATTEMPT (ASM005, USR004, 1)` (`Start_Time = 2026-09-10 09:00:00`, `Submit_Time = NULL`) → `ANSWER` Q1 → `ANSWER_OPTION` `#1` (đúng, `Earned_Score = 4.00`, `Score = 4.00` dù chưa nộp). *(Tổng kết file: 9 `ATTEMPT`, 17 `ANSWER`, 25 `ANSWER_OPTION`.)*
 7. **`06_7_submissions_and_complete.sql`:**
-   - `SUBMISSION` Đợt 1 (8 dòng): 2 lần nộp cho `(ASM002, USR001, 1 & 2)` (lần 2 cùng ngày chấm `14:00 -> 16:30`), 1 nộp muộn `(ASM002, USR002, 1)` (`2026-09-11 08:00`, phạt 20%, chấm cùng ngày `17:00`), `(ASM002, USR003, 1)`, `(ASM004, USR003, 1)` (chấm cùng ngày), `(ASM004, USR005, 1)`, `(ASM006, USR005, 1)` và 1 bài chưa chấm `(ASM006, USR004, 1)` (`Grade/Feedback/Grading_Date/Lecturer_ID = NULL`).
+   - `SUBMISSION` Đợt 1 (8 dòng): 2 lần nộp cho `(ASM002, USR001, 1 & 2)` (lần 1 nếu đã chấm phải có `Grading_Date <= '2026-09-06 16:30:00'`; lần 2 cùng ngày chấm `14:00 -> 16:30`), 1 nộp muộn `(ASM002, USR002, 1)` (`2026-09-11 08:00`, phạt 20%, chấm cùng ngày `17:00`), `(ASM002, USR003, 1)`, `(ASM004, USR003, 1)` (chấm cùng ngày), `(ASM004, USR005, 1)`, `(ASM006, USR005, 1)` và 1 bài chưa chấm `(ASM006, USR004, 1)` (**chốt cứng `Submit_Time = '2026-09-20 10:00:00'`** để `<= '2026-09-25 14:00:00'` dùng trong `TC-G03-TRG13-01/02`, và `Grade/Feedback/Grading_Date/Lecturer_ID = NULL`).
    - `UPDATE ENROLLMENT SET Academic_Status = N'Completed'` cho 6 cặp đạt đủ điều kiện học thuật (`(USR001, CRS001)`, `(USR002, CRS001)`, `(USR003, CRS001)` Audit, `(USR003, CRS002)`, `(USR005, CRS002)`, `(USR005, CRS003)`).
    - `INSERT CERTIFICATE` (5 dòng): `CRT001` (`USR001, CRS001`, `2026-09-06 18:00:00`), `CRT002` (`USR002, CRS001`, `2026-09-11 19:00:00`), `CRT003` (`USR003, CRS002`, `2026-09-09 09:00:00`), `CRT004` (`USR005, CRS002`, `2026-09-08 14:00:00`), `CRT005` (`USR005, CRS003`, `2026-09-10 08:30:00`). *(Loại trừ `(USR003, CRS001)` vì là `Audit`!)*
    - `ENROLLMENT` Đợt 2 (2 dòng trên `CRS004`): `(USR001, CRS004, '2026-09-12', Paid)`, `(USR002, CRS004, '2026-09-12', Financial_Aid)` (đều vượt qua kiểm tra tiên quyết `CRS001 = 'Completed'`).
@@ -156,6 +156,8 @@
 | `(USR004, CRS003)` (`Paid`) | `0.00` *(chưa nộp)* | `0.00` *(chưa chấm)* | **`0.0000`** | — | Không đạt |
 | `(USR001, CRS004)` (`Paid`) | `0.00` *(chưa làm)* | `6.00` *(8.00 phạt 25%)* | **`0.3000`** | — | Không đạt (`In_Progress`) |
 | `(USR004, CRS001)` (`Dropped`) | — | — | **`0.0000`** | — | `Dropped` — bị chặn |
+
+> *Ghi chú tổng 12 dòng `ENROLLMENT`:* Ngoài 10 cặp kiểm chứng trên còn 2 cặp đang học `In_Progress` chưa có bài thi/bài nộp nào là `(USR001, CRS002)` và `(USR002, CRS004)` (đều có `Final_Score = 0.0000`), khớp tổng `12` dòng ở mục 3.3 bên dưới.
 
 ### 3.3 Thống kê `V_STUDENT_STATS` Sau khi Nạp Đủ `06_7`
 

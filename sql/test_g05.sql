@@ -17,8 +17,9 @@ DECLARE @Results TABLE (
     Status VARCHAR(10),
     Detail NVARCHAR(400)
 );
-DECLARE @SubPass INT;
-DECLARE @SubFail NVARCHAR(350);
+DECLARE @SubPass   INT;
+DECLARE @SubFail   NVARCHAR(350);
+DECLARE @SetupDone BIT;
 
 -- =====================================================================
 -- 1. TVF dbo.ufn_Course_Publish_Violations (TC-G05-TVF-01..04)
@@ -129,7 +130,7 @@ END CATCH;
 -- 2. Triggers 04_1_triggers_g05.sql (TC-G05-TRG-01..13)
 -- =====================================================================
 
--- TC-G05-TRG-01: COURSE INSERT bắt buộc Draft
+-- TC-G05-TRG-01: COURSE INSERT bắt buộc Draft (đơn dòng, đa dòng trộn & mặc định)
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
     BEGIN TRAN;
@@ -141,6 +142,19 @@ END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
     IF ERROR_NUMBER() >= 50000 SET @SubPass += 1; ELSE SET @SubFail += CONCAT(N' [INSERT Published Msg ', ERROR_NUMBER(), N']');
+END CATCH;
+BEGIN TRY
+    BEGIN TRAN;
+    INSERT INTO dbo.COURSE (Course_ID, Course_Name, [Description], Publication_Status, Creation_Date, Passing_Score, Organization_ID, Lecturer_ID)
+    VALUES
+        ('CRST01A', N'Chèn nháp trong batch trộn', N'Mô tả', N'Draft',     '2026-09-01', 0.6000, 'ORG001', 'USR007'),
+        ('CRST01B', N'Chèn Published trong batch trộn', N'Mô tả', N'Published', '2026-09-01', 0.6000, 'ORG001', 'USR007');
+    SET @SubFail += N' [Multi-row mixed INSERT Published không bị chặn]';
+    ROLLBACK TRAN;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRAN;
+    IF ERROR_NUMBER() >= 50000 SET @SubPass += 1; ELSE SET @SubFail += CONCAT(N' [Multi-row Msg ', ERROR_NUMBER(), N']');
 END CATCH;
 BEGIN TRY
     BEGIN TRAN;
@@ -156,8 +170,8 @@ BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
     SET @SubFail += CONCAT(N' [INSERT Draft lỗi: ', ERROR_MESSAGE(), N']');
 END CATCH;
-INSERT INTO @Results VALUES ('TC-G05-TRG-01', CASE WHEN @SubPass = 2 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 2 THEN N'Chặn INSERT Published và nhận mặc định Draft.' ELSE @SubFail END);
+INSERT INTO @Results VALUES ('TC-G05-TRG-01', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
+    CASE WHEN @SubPass = 3 THEN N'Chặn INSERT Published (đơn dòng & đa dòng trộn) và nhận mặc định Draft.' ELSE LEFT(@SubFail, 400) END);
 
 -- TC-G05-TRG-02: Chặn đổi PK COURSE.Course_ID
 SET @SubPass = 0; SET @SubFail = N'';
@@ -274,7 +288,7 @@ END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-TRG-08', CASE WHEN @SubPass = 1 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 1 THEN N'Chặn đổi Lecturer_ID sau khi đã có bài tự luận được chấm.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G05-TRG-09: phía COURSE (UPDATE Lecturer_ID làm ORG004 mất Coordinator & DELETE khóa duy nhất)
+-- TC-G05-TRG-09: phía COURSE (UPDATE Lecturer_ID, DELETE khóa duy nhất & DELETE đẩy MIN(Creation_Date) > Start_Date)
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
     BEGIN TRAN;
@@ -287,22 +301,43 @@ BEGIN CATCH
     IF ERROR_NUMBER() >= 50000 SET @SubPass += 1; ELSE SET @SubFail += CONCAT(N' [CRS005 Msg ', ERROR_NUMBER(), N']');
 END CATCH;
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     INSERT INTO dbo.ORGANIZATION (Organization_ID, Organization_Name, Contact_Info, Coordinator_ID, Coordinator_Start_Date)
     VALUES ('ORGT01', N'Tổ chức tạm RB18', N'contact@tmp.edu.vn', NULL, NULL);
     INSERT INTO dbo.COURSE (Course_ID, Course_Name, [Description], Publication_Status, Creation_Date, Passing_Score, Organization_ID, Lecturer_ID)
     VALUES ('CRST02', N'Khóa duy nhất tạm', N'Mô tả', N'Draft', '2026-09-01', 0.6000, 'ORGT01', 'USR011');
     UPDATE dbo.ORGANIZATION SET Coordinator_ID = 'USR011', Coordinator_Start_Date = '2026-09-02' WHERE Organization_ID = 'ORGT01';
+    SET @SetupDone = 1;
     DELETE FROM dbo.COURSE WHERE Course_ID = 'CRST02';
     SET @SubFail += N' [DELETE CRST02 không bị chặn]';
     ROLLBACK TRAN;
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    IF ERROR_NUMBER() >= 50000 SET @SubPass += 1; ELSE SET @SubFail += CONCAT(N' [DEL CRST02 Msg ', ERROR_NUMBER(), N']');
+    IF @SetupDone = 1 AND ERROR_NUMBER() >= 50000 SET @SubPass += 1; ELSE SET @SubFail += CONCAT(N' [DEL CRST02 setup=', @SetupDone, N' Msg ', ERROR_NUMBER(), N']');
 END CATCH;
-INSERT INTO @Results VALUES ('TC-G05-TRG-09', CASE WHEN @SubPass = 2 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 2 THEN N' chặn UPDATE/DELETE khóa duy nhất của điều phối viên.' ELSE LEFT(@SubFail, 400) END);
+BEGIN TRY
+    SET @SetupDone = 0;
+    BEGIN TRAN;
+    INSERT INTO dbo.ORGANIZATION (Organization_ID, Organization_Name, Contact_Info, Coordinator_ID, Coordinator_Start_Date)
+    VALUES ('ORGT03', N'Tổ chức tạm MIN Date', N'min@tmp.edu.vn', NULL, NULL);
+    INSERT INTO dbo.COURSE (Course_ID, Course_Name, [Description], Publication_Status, Creation_Date, Passing_Score, Organization_ID, Lecturer_ID)
+    VALUES
+        ('CRST03A', N'Khóa sớm',  N'Mô tả', N'Draft', '2026-09-01', 0.6000, 'ORGT03', 'USR011'),
+        ('CRST03B', N'Khóa muộn', N'Mô tả', N'Draft', '2026-09-05', 0.6000, 'ORGT03', 'USR011');
+    UPDATE dbo.ORGANIZATION SET Coordinator_ID = 'USR011', Coordinator_Start_Date = '2026-09-02' WHERE Organization_ID = 'ORGT03';
+    SET @SetupDone = 1;
+    DELETE FROM dbo.COURSE WHERE Course_ID = 'CRST03A'; -- MIN còn lại = 2026-09-05 > 2026-09-02
+    SET @SubFail += N' [DELETE CRST03A đẩy MIN>Start_Date không bị chặn]';
+    ROLLBACK TRAN;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRAN;
+    IF @SetupDone = 1 AND ERROR_NUMBER() >= 50000 SET @SubPass += 1; ELSE SET @SubFail += CONCAT(N' [MIN_DATE setup=', @SetupDone, N' Msg ', ERROR_NUMBER(), N']');
+END CATCH;
+INSERT INTO @Results VALUES ('TC-G05-TRG-09', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
+    CASE WHEN @SubPass = 3 THEN N' chặn đủ 3 ca: đổi GV, xóa khóa duy nhất và xóa làm MIN(Creation_Date) > Start_Date.' ELSE LEFT(@SubFail, 400) END);
 
 -- TC-G05-TRG-10: gắn Coordinator hợp lệ (biên Start_Date = MIN Creation_Date)
 BEGIN TRY
@@ -465,29 +500,31 @@ BEGIN CATCH
     INSERT INTO @Results VALUES ('TC-G05-SP21-05', 'FAIL', LEFT(CONCAT(N'Msg ', ERROR_NUMBER(), N': ', ERROR_MESSAGE()), 400));
 END CATCH;
 
--- TC-G05-SP21-06: sp_Delete_Course('CRS001') bị chặn
+-- TC-G05-SP21-06: sp_Delete_Course('CRS001') bị chặn (bọc BEGIN TRAN để không bao giờ xóa hỏng DB nếu SP có bug)
 SET @SubPass = 0; SET @SubFail = N'';
-BEGIN TRY EXEC dbo.sp_Delete_Course 'CRS001'; SET @SubFail = N'Cho phép xóa CRS001 Published.'; END TRY
+BEGIN TRY BEGIN TRAN; EXEC dbo.sp_Delete_Course 'CRS001'; SET @SubFail = N'Cho phép xóa CRS001 Published.'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER() >= 50000 SET @SubPass = 1; ELSE SET @SubFail = CONCAT(N'Msg ', ERROR_NUMBER(), N': ', ERROR_MESSAGE()); END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-SP21-06', CASE WHEN @SubPass = 1 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 1 THEN N'Chặn xóa CRS001 Published.' ELSE LEFT(@SubFail, 400) END);
 
 -- TC-G05-SP21-07: sp_Delete_Course chặn mã không tồn tại & khóa Draft đang là tiên quyết
 SET @SubPass = 0; SET @SubFail = N'';
-BEGIN TRY EXEC dbo.sp_Delete_Course 'CRS999'; SET @SubFail += N' [CRS999]'; END TRY
+BEGIN TRY BEGIN TRAN; EXEC dbo.sp_Delete_Course 'CRS999'; SET @SubFail += N' [CRS999]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; IF ERROR_NUMBER() >= 50000 SET @SubPass += 1; ELSE SET @SubFail += CONCAT(N' [CRS999 Msg ', ERROR_NUMBER(), N']'); END CATCH;
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     INSERT INTO dbo.COURSE (Course_ID, Course_Name, [Description], Publication_Status, Creation_Date, Passing_Score, Organization_ID, Lecturer_ID)
     VALUES ('CRST20', N'Khóa tiên quyết tạm', N'Mô tả', N'Draft', '2026-09-01', 0.6000, 'ORG005', 'USR011');
     INSERT INTO dbo.PREREQUISITE (Target_Course_ID, Prerequisite_Course_ID) VALUES ('CRS007', 'CRST20');
+    SET @SetupDone = 1;
     EXEC dbo.sp_Delete_Course 'CRST20';
     SET @SubFail += N' [Xóa CRST20 dù làm tiên quyết cho CRS007]';
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    IF ERROR_NUMBER() >= 50000 SET @SubPass += 1; ELSE SET @SubFail += CONCAT(N' [Prereq Msg ', ERROR_NUMBER(), N']');
+    IF @SetupDone = 1 AND ERROR_NUMBER() >= 50000 SET @SubPass += 1; ELSE SET @SubFail += CONCAT(N' [Prereq setup=', @SetupDone, N' Msg ', ERROR_NUMBER(), N']');
 END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-SP21-07', CASE WHEN @SubPass = 2 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 2 THEN N'Chặn xóa CRS999 và khóa Draft đang làm tiên quyết.' ELSE LEFT(@SubFail, 400) END);
@@ -495,19 +532,21 @@ INSERT INTO @Results VALUES ('TC-G05-SP21-07', CASE WHEN @SubPass = 2 THEN 'PASS
 -- TC-G05-SP21-08: sp_Delete_Course chặn xóa khóa Draft làm mất Coordinator 
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
+    SET @SetupDone = 0;
     BEGIN TRAN;
     INSERT INTO dbo.ORGANIZATION (Organization_ID, Organization_Name, Contact_Info, Coordinator_ID, Coordinator_Start_Date)
     VALUES ('ORGT21', N'Org test SP Delete RB18', N'info@tmp.vn', NULL, NULL);
     INSERT INTO dbo.COURSE (Course_ID, Course_Name, [Description], Publication_Status, Creation_Date, Passing_Score, Organization_ID, Lecturer_ID)
     VALUES ('CRST22', N'Khóa duy nhất RB18', N'Mô tả', N'Draft', '2026-09-01', 0.6000, 'ORGT21', 'USR011');
     UPDATE dbo.ORGANIZATION SET Coordinator_ID = 'USR011', Coordinator_Start_Date = '2026-09-02' WHERE Organization_ID = 'ORGT21';
+    SET @SetupDone = 1;
     EXEC dbo.sp_Delete_Course 'CRST22';
     SET @SubFail = N'Cho xóa CRST22 làm mất của ORGT21.';
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    IF ERROR_NUMBER() >= 50000 SET @SubPass = 1; ELSE SET @SubFail = CONCAT(N'Msg ', ERROR_NUMBER(), N': ', ERROR_MESSAGE());
+    IF @SetupDone = 1 AND ERROR_NUMBER() >= 50000 SET @SubPass = 1; ELSE SET @SubFail = CONCAT(N'setup=', @SetupDone, N' Msg ', ERROR_NUMBER(), N': ', ERROR_MESSAGE());
 END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-SP21-08', CASE WHEN @SubPass = 1 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 1 THEN N'sp_Delete_Course chặn xóa khóa vi phạm .' ELSE LEFT(@SubFail, 400) END);
@@ -542,13 +581,18 @@ BEGIN CATCH
 END CATCH;
 
 -- =====================================================================
--- Tổng kết
+-- Tổng kết (Tách 2 batch GO để luôn in đủ bảng kết quả trước khi THROW 59999)
 -- =====================================================================
-SELECT TC_ID, Status, Detail FROM @Results;
+DROP TABLE IF EXISTS #TestSummary;
+SELECT TC_ID, Status, Detail INTO #TestSummary FROM @Results;
+SELECT TC_ID, Status, Detail FROM #TestSummary;
+GO
 
-DECLARE @Total  INT = (SELECT COUNT(*) FROM @Results);
-DECLARE @Failed INT = (SELECT COUNT(*) FROM @Results WHERE Status <> 'PASS');
+SET NOCOUNT ON;
+DECLARE @Total  INT = (SELECT COUNT(*) FROM #TestSummary);
+DECLARE @Failed INT = (SELECT COUNT(*) FROM #TestSummary WHERE Status <> 'PASS');
 PRINT CONCAT(N'=== KẾT QUẢ test_g05: ', @Total - @Failed, N'/', @Total, N' PASS ===');
+DROP TABLE IF EXISTS #TestSummary;
 IF @Failed > 0
     THROW 59999, N'Có testcase thất bại trong test_g05.sql. Xem bảng kết quả ở trên.', 1;
 GO
