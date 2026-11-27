@@ -138,31 +138,34 @@ BEGIN
 
         -- A5. Kiem tra dieu kien hoan thanh khoa hoc.
 
-        IF EXISTS (
-            SELECT 1
-            FROM inserted i
-            INNER JOIN deleted d
-                ON i.Student_ID = d.Student_ID
-               AND i.Course_ID = d.Course_ID
-            CROSS APPLY (
-                SELECT dbo.ufn_Check_Certificate_Eligible(
-                    i.Student_ID,
-                    i.Course_ID
-                ) AS Eligibility
-            ) r
-            WHERE d.Academic_Status = N'In_Progress'
-              AND i.Academic_Status = N'Completed'
-              AND (
-                  r.Eligibility IS NULL
-                  OR (
-                      r.Eligibility <> N'ELIGIBLE'
-                      AND r.Eligibility NOT LIKE N'AUDIT_ONLY:%'
-                  )
-              )
-        )
+        IF UPDATE(Academic_Status)
         BEGIN
-            SET @Msg = N'Học viên chưa đủ điều kiện hoàn thành khóa học.';
-            ;THROW 52007, @Msg, 1;
+            IF EXISTS (
+                SELECT 1
+                FROM inserted i
+                INNER JOIN deleted d
+                    ON i.Student_ID = d.Student_ID
+                   AND i.Course_ID = d.Course_ID
+                CROSS APPLY (
+                    SELECT dbo.ufn_Check_Certificate_Eligible(
+                        i.Student_ID,
+                        i.Course_ID
+                    ) AS Eligibility
+                ) r
+                WHERE d.Academic_Status = N'In_Progress'
+                  AND i.Academic_Status = N'Completed'
+                  AND (
+                      r.Eligibility IS NULL
+                      OR (
+                          r.Eligibility <> N'ELIGIBLE'
+                          AND r.Eligibility NOT LIKE N'AUDIT_ONLY:%'
+                      )
+                  )
+            )
+            BEGIN
+                SET @Msg = N'Học viên chưa đủ điều kiện hoàn thành khóa học.';
+                ;THROW 52007, @Msg, 1;
+            END;
         END;
 
     END;
