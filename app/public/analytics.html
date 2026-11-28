@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mục 3.3 – Thống kê & Hồ sơ Chứng chỉ</title>
+  <style>
+    :root { --primary: #1a73e8; --ok: #137333; --err: #b3261e; --warn: #b06000; --border: #dadce0; --bg: #f8f9fa; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 1.5rem; background: var(--bg); color: #202124; }
+    .container { max-width: 72rem; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; }
+    header h1 { margin: 0; font-size: 1.4rem; }
+    header a { color: var(--primary); text-decoration: none; font-size: 0.95rem; }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
+    .tab-btn { padding: 0.55rem 1rem; border: 1px solid var(--border); background: #fff; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+    .hidden { display: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem; color: #5f6368; }
+    input, select { width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 5px; font-size: 0.95rem; }
+    .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+    button.btn { padding: 0.55rem 1rem; border: none; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e8eaed; color: #202124; }
+    .btn-success { background: var(--ok); color: #fff; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.9rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem; text-align: left; }
+    th { background: #f1f3f4; }
+    td.num, th.num { text-align: right; }
+    .note { font-size: 0.85rem; color: #5f6368; margin: 0.5rem 0 0; }
+    .alert { padding: 0.75rem 1rem; border-radius: 6px; margin-top: 0.75rem; font-size: 0.92rem; }
+    .alert-ok { background: #e6f4ea; color: var(--ok); border: 1px solid #ceead6; }
+    .alert-err { background: #fce8e6; color: var(--err); border: 1px solid #fad2cf; }
+    .alert-warn { background: #fef7e0; color: var(--warn); border: 1px solid #feefc3; }
+    .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700; }
+    .badge-ok { background: #e6f4ea; color: var(--ok); }
+    .badge-warn { background: #fef7e0; color: var(--warn); }
+    .badge-err { background: #fce8e6; color: var(--err); }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+    .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; }
+    .stat-box .k { font-size: 0.8rem; color: #5f6368; }
+    .stat-box .v { font-size: 1.1rem; font-weight: 700; margin-top: 0.2rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Mục 3.3 — Thống kê Đào tạo & Hồ sơ Học viên</h1>
+      <a href="/">← Về trang chủ</a>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="stats">1. Thống kê theo Tổ chức (2.3b)</button>
+      <button class="tab-btn" data-tab="student">2. Hồ sơ Điểm & Cấp Chứng chỉ (2.4a / 2.4b)</button>
+    </div>
+
+    <!-- TAB 1: THỐNG KÊ TỔ CHỨC (2.3b) -->
+    <section id="tab-stats" class="card">
+      <form id="stats-form">
+        <div class="grid">
+          <div>
+            <label for="orgKeyword">Từ khóa Tổ chức (WHERE)</label>
+            <input id="orgKeyword" placeholder="VD: Bách Khoa, ORG001...">
+          </div>
+          <div>
+            <label for="fromDate">Từ ngày ghi danh</label>
+            <input id="fromDate" type="date">
+          </div>
+          <div>
+            <label for="toDate">Đến ngày ghi danh</label>
+            <input id="toDate" type="date">
+          </div>
+          <div>
+            <label for="minEnrollments">Số ghi danh tối thiểu (HAVING)</label>
+            <input id="minEnrollments" type="number" min="0" value="0">
+          </div>
+          <div>
+            <label for="minPassRate">Tỷ lệ đạt tối thiểu % (HAVING)</label>
+            <input id="minPassRate" type="number" min="0" max="100" step="0.01" placeholder="VD: 40.00">
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">Thống kê</button>
+          <button type="button" id="stats-reset" class="btn btn-secondary">Đặt lại</button>
+        </div>
+      </form>
+
+      <p class="note">* Ghi chú: Cột <strong>Tổng khóa học</strong> (<code>Total_Courses</code>) bao gồm cả khóa <em>Draft</em> và <em>Published</em> của tổ chức.</p>
+      <div id="stats-msg"></div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Mã TC</th>
+            <th>Tên Tổ chức</th>
+            <th>Điều phối viên</th>
+            <th class="num">Tổng khóa học</th>
+            <th class="num">Lượt ghi danh</th>
+            <th class="num">Hoàn thành</th>
+            <th class="num">Chứng chỉ</th>
+            <th class="num">Tỷ lệ đạt (%)</th>
+          </tr>
+        </thead>
+        <tbody id="stats-tbody">
+          <tr><td colspan="8">Đang tải dữ liệu...</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- TAB 2: HỒ SƠ HỌC VIÊN & CHỨNG CHỈ (2.4a, 2.4b) -->
+    <section id="tab-student" class="card hidden">
+      <form id="summary-form">
+        <div class="grid">
+          <div>
+            <label for="studentSelect">Học viên (Student_ID)</label>
+            <select id="studentSelect"></select>
+          </div>
+          <div>
+            <label for="courseSelect">Khóa học (Course_ID)</label>
+            <select id="courseSelect"></select>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">Tra cứu điểm & Xét chứng chỉ</button>
+        </div>
+      </form>
+
+      <div id="summary-msg"></div>
+
+      <div id="summary-panel" class="hidden">
+        <div class="summary-grid">
+          <div class="stat-box">
+            <div class="k">Học viên & Thống kê (V_STUDENT_STATS)</div>
+            <div class="v" id="s-student"></div>
+            <div class="note" id="s-stats"></div>
+          </div>
+          <div class="stat-box">
+            <div class="k">Khóa học & Trạng thái ghi danh</div>
+            <div class="v" id="s-course"></div>
+            <div class="note" id="s-enroll"></div>
+          </div>
+          <div class="stat-box">
+            <div class="k">Điểm tổng kết (Hàm 2.4a)</div>
+            <div class="v" id="s-score"></div>
+            <div class="note" id="s-passing"></div>
+          </div>
+          <div class="stat-box">
+            <div class="k">Chứng chỉ hiện tại</div>
+            <div class="v" id="s-cert"></div>
+            <div class="note" id="s-cert-url"></div>
+          </div>
+        </div>
+
+        <div style="margin: 0.75rem 0;">
+          <strong>Kết quả xét điều kiện (Hàm 2.4b):</strong>
+          <span id="s-badge" class="badge"></span>
+        </div>
+
+        <div class="actions" style="margin-top: 1rem;">
+          <button type="button" id="btn-complete" class="btn btn-primary">Hoàn thành khóa học</button>
+          <button type="button" id="btn-cert" class="btn btn-success">Cấp chứng chỉ</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    // Chuyển tab
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-stats').classList.toggle('hidden', btn.dataset.tab !== 'stats');
+        document.getElementById('tab-student').classList.toggle('hidden', btn.dataset.tab !== 'student');
+      });
+    });
+
+    // ================= TAB 1: THỐNG KÊ 2.3b =================
+    const statsMsg = document.getElementById('stats-msg');
+    const statsTbody = document.getElementById('stats-tbody');
+
+    async function loadStats() {
+      statsMsg.innerHTML = '';
+      const params = new URLSearchParams();
+      ['orgKeyword', 'fromDate', 'toDate', 'minEnrollments', 'minPassRate'].forEach((id) => {
+        const val = document.getElementById(id).value.trim();
+        if (val !== '') params.set(id, val);
+      });
+
+      try {
+        const res = await fetch(`/api/stats/organizations?${params.toString()}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Lỗi tải thống kê.');
+
+        if (!data.length) {
+          statsTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#5f6368;">Không có tổ chức nào thỏa mãn điều kiện lọc.</td></tr>';
+          return;
+        }
+        statsTbody.innerHTML = data.map((r) => `
+          <tr>
+            <td><strong>${esc(r.Organization_ID)}</strong></td>
+            <td>${esc(r.Organization_Name)}</td>
+            <td>${r.Coordinator_Name ? esc(r.Coordinator_Name) : '<em>Chưa chỉ định</em>'}</td>
+            <td class="num">${r.Total_Courses}</td>
+            <td class="num">${r.Total_Enrollments}</td>
+            <td class="num">${r.Completed_Enrollments}</td>
+            <td class="num">${r.Total_Certificates}</td>
+            <td class="num">${Number(r.Pass_Rate_Percent).toFixed(2)}%</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        statsMsg.innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
+        statsTbody.innerHTML = '';
+      }
+    }
+
+    document.getElementById('stats-form').addEventListener('submit', (e) => { e.preventDefault(); loadStats(); });
+    document.getElementById('stats-reset').addEventListener('click', () => {
+      document.getElementById('stats-form').reset();
+      document.getElementById('minEnrollments').value = '0';
+      loadStats();
+    });
+
+    // ================= TAB 2: HỒ SƠ 2.4a / 2.4b / =================
+    const studentSelect = document.getElementById('studentSelect');
+    const courseSelect = document.getElementById('courseSelect');
+    const summaryMsg = document.getElementById('summary-msg');
+    const summaryPanel = document.getElementById('summary-panel');
+    let currentPair = null;
+
+    async function loadLookups() {
+      try {
+        const res = await fetch('/api/analytics/lookups');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Lỗi tải danh mục.');
+
+        studentSelect.innerHTML = data.students.map((s) =>
+          `<option value="${esc(s.Student_ID)}">${esc(s.Student_ID)} — ${esc(s.Full_Name)}</option>`
+        ).join('');
+        courseSelect.innerHTML = data.courses.map((c) =>
+          `<option value="${esc(c.Course_ID)}">${esc(c.Course_ID)} — ${esc(c.Course_Name)} (${esc(c.Publication_Status)})</option>`
+        ).join('');
+      } catch (err) {
+        summaryMsg.innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
+      }
+    }
+
+    async function loadSummary(keepMsg = false) {
+      if (!keepMsg) summaryMsg.innerHTML = '';
+      const studentId = studentSelect.value;
+      const courseId = courseSelect.value;
+      if (!studentId || !courseId) return;
+
+      try {
+        const res = await fetch(`/api/students/${encodeURIComponent(studentId)}/courses/${encodeURIComponent(courseId)}/summary`);
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Lỗi tra cứu hồ sơ.');
+
+        currentPair = { studentId, courseId };
+        summaryPanel.classList.remove('hidden');
+
+        document.getElementById('s-student').textContent = `${d.Student_ID} — ${d.Student_Name || ''}`;
+        document.getElementById('s-stats').textContent = `Đã ghi danh: ${d.Enrolled_Courses_Count} | Đã hoàn thành: ${d.Completed_Courses_Count}`;
+        document.getElementById('s-course').textContent = `${d.Course_ID} — ${d.Course_Name || ''}`;
+        document.getElementById('s-enroll').textContent = d.Academic_Status
+          ? `Hình thức: ${d.Enrollment_Type} | Trạng thái: ${d.Academic_Status}`
+          : 'Chưa ghi danh khóa học này';
+
+        document.getElementById('s-score').textContent = Number(d.Final_Score) < 0 ? 'N/A (-1.0000)' : Number(d.Final_Score).toFixed(4);
+        document.getElementById('s-passing').textContent = d.Passing_Score != null ? `Ngưỡng đạt: ${Number(d.Passing_Score).toFixed(4)}` : '';
+
+        document.getElementById('s-cert').textContent = d.Certificate_ID ? d.Certificate_ID : 'Chưa có';
+        document.getElementById('s-cert-url').textContent = d.Verify_URL ? d.Verify_URL : '';
+
+        const badge = document.getElementById('s-badge');
+        const msg = d.Eligibility_Message || '';
+        badge.textContent = msg;
+        badge.className = 'badge ' + (msg === 'ELIGIBLE' ? 'badge-ok' : msg.startsWith('AUDIT_ONLY:') ? 'badge-warn' : 'badge-err');
+
+        // Khóa nút Cấp chứng chỉ nếu đã có chứng chỉ (vẫn cho bấm trên Audit/In_Progress để demo trigger )
+        document.getElementById('btn-cert').disabled = Boolean(d.Certificate_ID);
+      } catch (err) {
+        summaryPanel.classList.add('hidden');
+        summaryMsg.innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
+      }
+    }
+
+    document.getElementById('summary-form').addEventListener('submit', (e) => { e.preventDefault(); loadSummary(); });
+
+    document.getElementById('btn-complete').addEventListener('click', async () => {
+      if (!currentPair) return;
+      summaryMsg.innerHTML = '';
+      try {
+        const res = await fetch('/api/enrollments/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(currentPair),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Không thể hoàn thành khóa học.');
+        summaryMsg.innerHTML = `<div class="alert alert-ok">${esc(data.message)}</div>`;
+        await loadSummary(true);
+        loadStats();
+      } catch (err) {
+        summaryMsg.innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
+      }
+    });
+
+    document.getElementById('btn-cert').addEventListener('click', async () => {
+      if (!currentPair) return;
+      summaryMsg.innerHTML = '';
+      try {
+        const res = await fetch('/api/certificates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(currentPair),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Không thể cấp chứng chỉ.');
+        summaryMsg.innerHTML = `<div class="alert alert-ok">${esc(data.message)}</div>`;
+        await loadSummary(true);
+        loadStats();
+      } catch (err) {
+        summaryMsg.innerHTML = `<div class="alert alert-err">${esc(err.message)}</div>`;
+      }
+    });
+
+    // Khởi chạy
+    loadStats();
+    loadLookups();
+  </script>
+</body>
+</html>
