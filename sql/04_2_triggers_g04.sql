@@ -270,6 +270,10 @@ BEGIN
         IF @Msg IS NOT NULL THROW 51637, @Msg, 1;
     END;
 
+    -- luot thi moi phai chua nop: tao luot, chon dap an roi moi cap nhat submit_time
+    IF @IsInsert = 1 AND EXISTS (SELECT 1 FROM inserted WHERE Submit_Time IS NOT NULL)
+        THROW 51642, N'Lượt thi mới phải có Submit_Time = NULL: tạo lượt, chọn đáp án rồi mới cập nhật Submit_Time để nộp bài.', 1;
+
     -- dieu kien khi nop bai: khong qua deadline, dung duration tinh theo dateadd va khong co answer bo trong
     IF @IsInsert = 1 OR UPDATE(Submit_Time)
     BEGIN

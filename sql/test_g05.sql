@@ -173,11 +173,14 @@ END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-TRG-01', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 3 THEN N'Chặn INSERT Published (đơn dòng & đa dòng trộn) và nhận mặc định Draft.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G05-TRG-02: Chặn đổi PK COURSE.Course_ID
+-- TC-G05-TRG-02: Chặn đổi PK COURSE.Course_ID. Dùng khóa mới chưa có bảng con: khóa đã có tuần học
+-- thì khóa ngoại chặn trước trigger (lỗi 547) nên không kiểm tra được trigger.
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
     BEGIN TRAN;
-    UPDATE dbo.COURSE SET Course_ID = 'CRST99' WHERE Course_ID = 'CRS006';
+    INSERT INTO dbo.COURSE (Course_ID, Course_Name, [Description], Publication_Status, Creation_Date, Passing_Score, Organization_ID, Lecturer_ID)
+    VALUES ('CRST98', N'Khóa thử đổi mã', N'Khóa tạm cho ca kiểm thử.', N'Draft', '2026-08-01', 0.5000, 'ORG001', 'USR007');
+    UPDATE dbo.COURSE SET Course_ID = 'CRST99' WHERE Course_ID = 'CRST98';
     SET @SubFail = N'Cho phép đổi Course_ID mà không chặn.';
     ROLLBACK TRAN;
 END TRY

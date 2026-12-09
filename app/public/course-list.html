@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3.2 Danh sách khóa học – BTL2</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header id="nav"></header>
+  <main>
+    <h1>Danh sách khóa học</h1>
+    <p class="lead">Tìm kiếm và lọc qua thủ tục <code>sp_Search_Courses</code> (mục 2.3a). Nhấn tiêu đề cột để sắp xếp.</p>
+
+    <form id="filter-form" class="card filters" novalidate>
+      <div class="field" data-field="keyword">
+        <label for="keyword">Từ khóa (mã hoặc tên khóa học)</label>
+        <input id="keyword" name="keyword" maxlength="100" placeholder="VD: Python, CRS00">
+        <p class="field-error"></p>
+      </div>
+      <div class="field">
+        <label for="orgId">Tổ chức</label>
+        <select id="orgId" name="orgId"></select>
+      </div>
+      <div class="field">
+        <label for="status">Trạng thái</label>
+        <select id="status" name="status">
+          <option value="">Tất cả</option>
+          <option value="Draft">Draft</option>
+          <option value="Published">Published</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="lecturerId">Giảng viên</label>
+        <select id="lecturerId" name="lecturerId"></select>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary">Tìm kiếm</button>
+        <button type="button" id="reset">Đặt lại bộ lọc</button>
+        <a class="button" href="/course-form.html">+ Tạo khóa học mới</a>
+      </div>
+    </form>
+
+    <div id="banner" class="banner" role="alert" hidden></div>
+
+    <div class="card table-card">
+      <p class="muted" id="summary">Đang tải…</p>
+      <div class="table-wrap">
+        <table id="courses">
+          <thead>
+            <tr>
+              <th data-key="Course_ID">Mã</th>
+              <th data-key="Course_Name">Tên khóa học</th>
+              <th data-key="Organization_Name">Tổ chức</th>
+              <th data-key="Lecturer_Name">Giảng viên</th>
+              <th data-key="Publication_Status">Trạng thái</th>
+              <th data-key="Creation_Date">Ngày tạo</th>
+              <th data-key="Passing_Score" class="num">Điểm đạt</th>
+              <th data-key="Enrolled_Count" class="num">Ghi danh</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="empty" id="empty" hidden>Không có khóa học nào khớp bộ lọc. Nhấn <strong>Đặt lại bộ lọc</strong> để xem tất cả.</p>
+    </div>
+  </main>
+
+  <dialog id="confirm-delete">
+    <h2>Xóa khóa học?</h2>
+    <p id="confirm-text"></p>
+    <p class="muted">Chỉ xóa được khóa học Draft không là tiên quyết của khóa khác. Tuần học, học liệu, bài đánh giá của khóa sẽ bị xóa theo.</p>
+    <form method="dialog">
+      <button value="cancel">Hủy</button>
+      <button value="ok" class="danger">Xóa</button>
+    </form>
+  </dialog>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/course-list.js"></script>
+</body>
+</html>

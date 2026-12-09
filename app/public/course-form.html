@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3.1 Quản lý khóa học – BTL2</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header id="nav"></header>
+  <main>
+    <h1>Quản lý khóa học</h1>
+    <p class="lead">Thêm, sửa, xóa khóa học qua thủ tục <code>sp_Insert_Course</code>, <code>sp_Update_Course</code>, <code>sp_Delete_Course</code> (mục 2.1).</p>
+
+    <div class="card">
+      <div class="field" style="margin-bottom:0">
+        <label for="picker">Chọn khóa học cần sửa hoặc xóa</label>
+        <select id="picker">
+          <option value="">+ Tạo khóa học mới</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="banner" class="banner" role="alert" hidden></div>
+
+    <div class="layout">
+      <form id="course-form" class="card" novalidate>
+        <h2 id="form-title">Tạo khóa học mới</h2>
+
+        <div class="row2">
+          <div class="field" data-field="Course_ID">
+            <label for="Course_ID">Mã khóa học</label>
+            <input id="Course_ID" name="Course_ID" autocomplete="off" placeholder="VD: CRS008">
+            <p class="hint">Tối đa 20 ký tự gồm chữ cái không dấu, chữ số, _ hoặc -. Không đổi được sau khi tạo.</p>
+            <p class="field-error"></p>
+          </div>
+          <div class="field" data-field="Creation_Date">
+            <label for="Creation_Date">Ngày tạo</label>
+            <input id="Creation_Date" name="Creation_Date" type="date">
+            <p class="hint">Để trống thì lấy ngày hôm nay.</p>
+            <p class="field-error"></p>
+          </div>
+        </div>
+
+        <div class="field" data-field="Course_Name">
+          <label for="Course_Name">Tên khóa học</label>
+          <input id="Course_Name" name="Course_Name" placeholder="VD: Cơ sở dữ liệu nâng cao">
+          <p class="field-error"></p>
+        </div>
+
+        <div class="field" data-field="Description">
+          <label for="Description">Mô tả</label>
+          <textarea id="Description" name="Description"></textarea>
+          <p class="field-error"></p>
+        </div>
+
+        <div class="row2">
+          <div class="field" data-field="Passing_Score">
+            <label for="Passing_Score">Điểm đạt (tỉ lệ)</label>
+            <input id="Passing_Score" name="Passing_Score" type="number" step="0.01" placeholder="VD: 0.65">
+            <p class="hint">Từ 0 đến 1. 0.65 nghĩa là cần đạt 65% điểm tổng kết.</p>
+            <p class="field-error"></p>
+          </div>
+          <div class="field" data-field="Publication_Status">
+            <label for="Publication_Status">Trạng thái</label>
+            <select id="Publication_Status" name="Publication_Status">
+              <option value="Draft">Draft (nháp)</option>
+              <option value="Published">Published (xuất bản)</option>
+            </select>
+            <p class="hint" id="status-hint">Khóa học mới luôn là Draft.</p>
+            <p class="field-error"></p>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div class="field" data-field="Organization_ID">
+            <label for="Organization_ID">Tổ chức cung cấp</label>
+            <select id="Organization_ID" name="Organization_ID"></select>
+            <p class="field-error"></p>
+          </div>
+          <div class="field" data-field="Lecturer_ID">
+            <label for="Lecturer_ID">Giảng viên phụ trách</label>
+            <select id="Lecturer_ID" name="Lecturer_ID"></select>
+            <p class="field-error"></p>
+          </div>
+        </div>
+
+        <label class="demo-toggle">
+          <input type="checkbox" id="skip-client">
+          Bỏ qua kiểm tra phía trình duyệt (gửi thẳng để xem thông báo lỗi của thủ tục 2.1)
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="primary" id="save">Lưu</button>
+          <button type="button" class="danger" id="delete" hidden>Xóa khóa học</button>
+          <button type="button" id="new">Tạo khóa học mới</button>
+        </div>
+      </form>
+
+      <aside class="card">
+        <h2>Checklist xuất bản</h2>
+        <p class="muted" id="checklist-hint">Lưu hoặc chọn một khóa học để xem các điều kiện xuất bản còn thiếu (<code>ufn_Course_Publish_Violations</code>).</p>
+        <ul class="checklist" id="checklist"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="confirm-delete">
+    <h2>Xóa khóa học?</h2>
+    <p id="confirm-text"></p>
+    <p class="muted">Chỉ xóa được khóa học Draft không là tiên quyết của khóa khác. Tuần học, học liệu, bài đánh giá của khóa sẽ bị xóa theo.</p>
+    <form method="dialog">
+      <button value="cancel">Hủy</button>
+      <button value="ok" class="danger">Xóa</button>
+    </form>
+  </dialog>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/course-form.js"></script>
+</body>
+</html>

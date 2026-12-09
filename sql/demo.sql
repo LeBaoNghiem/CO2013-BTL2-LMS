@@ -354,6 +354,7 @@ BEGIN TRY
     EXEC dbo.sp_Stats_Courses_By_Org @Min_Enrollments = 0;
     EXEC dbo.sp_Stats_Courses_By_Org @Min_Enrollments = 2;
     EXEC dbo.sp_Stats_Courses_By_Org @From_Date = '2026-09-12', @To_Date = '2026-09-30', @Min_Enrollments = 0;
+    EXEC dbo.sp_Stats_Courses_By_Org @Organization_Keyword = N'Google', @Min_Enrollments = 3, @Min_Pass_Rate = 40.00;
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;

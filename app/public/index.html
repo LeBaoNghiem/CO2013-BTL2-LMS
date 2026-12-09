@@ -4,28 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BTL2 – Hệ thống quản lý học tập trực tuyến</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; }
-    .ok { color: #137333; }
-    .err { color: #b3261e; }
-  </style>
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
-  <h1>Hệ thống quản lý học tập trực tuyến</h1>
-  <p id="status">Đang kiểm tra kết nối cơ sở dữ liệu…</p>
+  <header id="nav"></header>
+  <main>
+    <h1>Hệ thống quản lý học tập trực tuyến</h1>
+    <p class="lead">CO2013 · Nhóm L01_6h50 · Ứng dụng kết nối cơ sở dữ liệu <code>BTL2_LMS</code> trên SQL Server.</p>
+    <div id="banner" class="banner" role="status" hidden></div>
+
+    <div class="cards">
+      <a class="card" href="/course-form.html">
+        <h2>3.1 Quản lý khóa học</h2>
+        <p class="muted">Thêm, sửa, xóa khóa học qua thủ tục 2.1 và xem Checklist xuất bản.</p>
+      </a>
+      <a class="card" href="/course-list.html">
+        <h2>3.2 Danh sách khóa học</h2>
+        <p class="muted">Tìm kiếm, lọc, sắp xếp khóa học qua thủ tục 2.3a.</p>
+      </a>
+      <a class="card" href="/analytics.html">
+        <h2>3.3 Thống kê &amp; hồ sơ học viên</h2>
+        <p class="muted">Thống kê tổ chức (2.3b), điểm tổng kết (2.4a), xét chứng chỉ (2.4b).</p>
+      </a>
+    </div>
+  </main>
+  <script src="/js/common.js"></script>
   <script>
-    const status = document.getElementById('status');
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.error) throw new Error(d.error);
-        status.className = 'ok';
-        status.textContent = `Đã kết nối CSDL ${d.database_name}: ${d.version.split('\n')[0]}`;
-      })
-      .catch((e) => {
-        status.className = 'err';
-        status.textContent = `Lỗi kết nối: ${e.message}`;
-      });
+    api('/api/health')
+      .then((d) => showBanner(`Đã kết nối CSDL ${d.database_name}: ${d.version.split('\n')[0]}`, 'ok'))
+      .catch((e) => showBanner(`Lỗi kết nối cơ sở dữ liệu: ${e.message}`, 'err'));
   </script>
 </body>
 </html>

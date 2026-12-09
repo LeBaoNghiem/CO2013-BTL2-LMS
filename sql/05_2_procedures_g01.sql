@@ -68,14 +68,16 @@ GO
 -- Mục 2.3b: Thống kê khóa học & kết quả ghi danh theo Tổ chức (1:N)
 -- =====================================================================
 CREATE OR ALTER PROCEDURE dbo.sp_Stats_Courses_By_Org
-    @From_Date         DATE          = NULL,
-    @To_Date           DATE          = NULL,
-    @Min_Enrollments   INT           = 0,
-    @Min_Avg_Pass_Rate DECIMAL(5, 2) = NULL
+    @Organization_Keyword NVARCHAR(150) = NULL,
+    @From_Date            DATE          = NULL,
+    @To_Date              DATE          = NULL,
+    @Min_Enrollments      INT           = 0,
+    @Min_Pass_Rate        DECIMAL(5, 2) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
 
+    SET @Organization_Keyword = NULLIF(LTRIM(RTRIM(@Organization_Keyword)), N'');
     DECLARE @MinEnroll INT = COALESCE(@Min_Enrollments, 0);
 
     SELECT
@@ -106,16 +108,20 @@ BEGIN
     LEFT JOIN dbo.CERTIFICATE AS cert
       ON cert.Student_ID = e.Student_ID
      AND cert.Course_ID  = e.Course_ID
+    -- loc tren tung to chuc truoc khi gom nhom: tu khoa khop ten hoac ma to chuc
+    WHERE @Organization_Keyword IS NULL
+       OR o.Organization_Name LIKE N'%' + @Organization_Keyword + N'%'
+       OR o.Organization_ID   LIKE N'%' + @Organization_Keyword + N'%'
     GROUP BY o.Organization_ID, o.Organization_Name, coord.Full_Name
     HAVING COUNT(e.Student_ID) >= @MinEnroll
        AND (
-           @Min_Avg_Pass_Rate IS NULL
+           @Min_Pass_Rate IS NULL
            OR CAST(
                CASE
                    WHEN COUNT(e.Student_ID) = 0 THEN 0.00
                    ELSE 100.0 * COUNT(CASE WHEN e.Academic_Status = N'Completed' THEN 1 END) / COUNT(e.Student_ID)
                END AS DECIMAL(5, 2)
-           ) >= @Min_Avg_Pass_Rate
+           ) >= @Min_Pass_Rate
        )
     ORDER BY Total_Enrollments DESC, o.Organization_ID ASC;
 END;
