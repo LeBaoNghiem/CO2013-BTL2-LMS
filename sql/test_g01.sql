@@ -1,6 +1,6 @@
 -- =====================================================================
 -- test_g01.sql — Bộ kiểm thử tự động cho Nguyễn Hữu Duy
--- Phạm vi: 04_4_triggers_g01 (8A USER/ASSESSMENT + + Rubric Lock),
+-- Phạm vi: 04_4_triggers_g01 (8A USER/ASSESSMENT + câu hỏi/phương án, thời gian QUIZ, lượt làm quiz phía QUIZ, tổng điểm câu hỏi, tổng trọng số + Rubric Lock),
 --          05_2_procedures_g01 (2.3a sp_Search_Courses & 2.3b sp_Stats_Courses_By_Org),
 --          Pha 06_3_assessments.
 -- Chạy sau khi đã nạp sạch CSDL (npm run db):
@@ -50,7 +50,7 @@ BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPas
 INSERT INTO @Results VALUES ('TC-G01-TRG8A-02', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 3 THEN N'8A chặn đủ 3 vi phạm phân rã rời trên ASSESSMENT (Draft).' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G01-TRG05-01: Open_Time & DATEADD Duration so với Creation_Date & Deadline
+-- TC-G01-TRG05-01: thời gian QUIZ Open_Time & DATEADD Duration so với Creation_Date & Deadline
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY BEGIN TRAN; UPDATE dbo.QUIZ SET Open_Time='2026-09-02 08:00:00' WHERE Assessment_ID='ASM011'; SET @SubFail+=N' [Open<=Creation]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [Q1 ',ERROR_NUMBER(),']'); END CATCH;
@@ -66,9 +66,9 @@ BEGIN TRY
 END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; SET @SubFail+=CONCAT(N' [RB05_OK ',ERROR_NUMBER(),N': ',LEFT(ERROR_MESSAGE(),80),']'); END CATCH;
 INSERT INTO @Results VALUES ('TC-G01-TRG05-01', CASE WHEN @SubPass = 4 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 4 THEN N' chặn đúng cả 2 phía QUIZ/ASSESSMENT và cho biên DATEADD=Deadline.' ELSE LEFT(@SubFail, 400) END);
+    CASE WHEN @SubPass = 4 THEN N'Ràng buộc thời gian QUIZ chặn đúng cả 2 phía QUIZ/ASSESSMENT và cho biên DATEADD=Deadline.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G01-TRG17-01: SUM(Weight)
+-- TC-G01-TRG17-01: tổng trọng số SUM(Weight)
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ASSESSMENT VALUES ('ASMT01',N'Assignment',N'Vượt Weight','2026-09-05 08:00:00','2026-11-25 23:59:00',10.00,5.00,0.0500,'CRS006',1); SET @SubFail+=N' [Draft > 1.0]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [W1 ',ERROR_NUMBER(),']'); END CATCH;
@@ -83,9 +83,9 @@ BEGIN TRY
 END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; SET @SubFail+=CONCAT(N' [W_OK ',ERROR_NUMBER(),N': ',LEFT(ERROR_MESSAGE(),80),']'); END CATCH;
 INSERT INTO @Results VALUES ('TC-G01-TRG17-01', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 3 THEN N' chặn Draft >1 và Published <>1, cho phép Draft <1.' ELSE LEFT(@SubFail, 400) END);
+    CASE WHEN @SubPass = 3 THEN N'Ràng buộc tổng trọng số chặn Draft >1 và Published <>1, cho phép Draft <1.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G01-TRG12-01: SUM(Points) so với Max_Score
+-- TC-G01-TRG12-01: tổng điểm câu hỏi SUM(Points) so với Max_Score
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.QUESTION VALUES ('ASM011',3,N'Q3 vượt Max',1.00,N'Single_Choice'); SET @SubFail+=N' [Draft Points>Max]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [P1 ',ERROR_NUMBER(),']'); END CATCH;
@@ -94,9 +94,9 @@ BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPas
 BEGIN TRY BEGIN TRAN; UPDATE dbo.QUESTION SET Points=4.00 WHERE Assessment_ID='ASM009' AND Question_Order=1; SET @SubFail+=N' [Published SUM<>Max]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [P3 ',ERROR_NUMBER(),']'); END CATCH;
 INSERT INTO @Results VALUES ('TC-G01-TRG12-01', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 3 THEN N' chặn tổng Points vượt/lệch Max_Score ở cả 2 phía.' ELSE LEFT(@SubFail, 400) END);
+    CASE WHEN @SubPass = 3 THEN N'Ràng buộc tổng điểm câu hỏi chặn tổng Points vượt/lệch Max_Score ở cả 2 phía.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G01-TRG04-01: bất biến thứ tự, Single_Choice, hạ Multiple->Single, xóa đáp án đúng khóa Published
+-- TC-G01-TRG04-01: câu hỏi/phương án bất biến thứ tự, Single_Choice, hạ Multiple->Single, xóa đáp án đúng khóa Published
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
     SET @SetupDone = 0;
@@ -128,11 +128,11 @@ BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF @SetupDone=1 AND ERROR_NUMBER()>=
 BEGIN TRY BEGIN TRAN; DELETE FROM dbo.QUESTION_OPTION WHERE Assessment_ID='ASM009' AND Question_Order=1 AND Option_Order=1; SET @SubFail+=N' [Xóa đáp án đúng duy nhất CRS005]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [RB04_5 ',ERROR_NUMBER(),']'); END CATCH;
 INSERT INTO @Results VALUES ('TC-G01-TRG04-01', CASE WHEN @SubPass = 5 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 5 THEN N' chặn đủ 5 trường hợp thứ tự và phương án đúng.' ELSE LEFT(@SubFail, 400) END);
+    CASE WHEN @SubPass = 5 THEN N'Ràng buộc câu hỏi/phương án chặn đủ 5 trường hợp thứ tự và phương án đúng.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G01-TRGLK-01: Khóa thang điểm sau ENROLLMENT (tách biệt khỏi ) & phía QUIZ (8 âm + 2 dương)
+-- TC-G01-TRGLK-01: Khóa thang điểm sau ENROLLMENT (tách biệt khỏi câu hỏi/phương án, lượt làm quiz, tổng điểm câu hỏi, tổng trọng số) & lượt làm quiz phía QUIZ (8 âm + 2 dương)
 SET @SubPass = 0; SET @SubFail = N'';
--- LK1: Cân lại Weight 0.50 + 0.50 = 1.00 trong 1 lệnh (thỏa, chỉ Rubric Lock chặn)
+-- LK1: Cân lại Weight 0.50 + 0.50 = 1.00 trong 1 lệnh (thỏa tổng trọng số, chỉ Rubric Lock chặn)
 BEGIN TRY BEGIN TRAN; UPDATE dbo.ASSESSMENT SET Weight=0.5000 WHERE Assessment_ID IN ('ASM001','ASM002'); SET @SubFail+=N' [Lock Weight]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [LK1 ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY BEGIN TRAN; UPDATE dbo.ASSESSMENT SET Deadline='2026-10-30 23:59:00' WHERE Assessment_ID='ASM001'; SET @SubFail+=N' [Lock Deadline]'; ROLLBACK TRAN; END TRY
@@ -140,15 +140,15 @@ BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPas
 -- LK3: Tăng Max_Attempts trên ASM007 (CRS004 có ENROLLMENT, 0 ATTEMPT -> thuần Rubric Lock)
 BEGIN TRY BEGIN TRAN; UPDATE dbo.QUIZ SET Max_Attempts=3 WHERE Assessment_ID='ASM007'; SET @SubFail+=N' [Lock MaxAtt ASM007]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [LK3 ',ERROR_NUMBER(),']'); END CATCH;
--- LK4: Hạ Max_Attempts < MAX(Attempt_Order) trên ASM001 ( đã có 2 lượt thi)
-BEGIN TRY BEGIN TRAN; UPDATE dbo.QUIZ SET Max_Attempts=1 WHERE Assessment_ID='ASM001'; SET @SubFail+=N' [ MaxAtt ASM001]'; ROLLBACK TRAN; END TRY
+-- LK4: Hạ Max_Attempts < MAX(Attempt_Order) trên ASM001 (lượt làm quiz đã có 2 lượt thi)
+BEGIN TRY BEGIN TRAN; UPDATE dbo.QUIZ SET Max_Attempts=1 WHERE Assessment_ID='ASM001'; SET @SubFail+=N' [lượt làm quiz MaxAtt ASM001]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [LK4 ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY BEGIN TRAN; UPDATE dbo.ASSIGNMENT SET Late_Penalty_Percent=10.00 WHERE Assessment_ID='ASM002'; SET @SubFail+=N' [Lock Penalty]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [LK5 ',ERROR_NUMBER(),']'); END CATCH;
--- LK6: Cân lại Points Q1/Q2 = 5.00 + 5.00 = 10.00 trong 1 lệnh (thỏa, chỉ Rubric Lock chặn)
+-- LK6: Cân lại Points Q1/Q2 = 5.00 + 5.00 = 10.00 trong 1 lệnh (thỏa tổng điểm câu hỏi, chỉ Rubric Lock chặn)
 BEGIN TRY BEGIN TRAN; UPDATE dbo.QUESTION SET Points=5.00 WHERE Assessment_ID='ASM001' AND Question_Order IN (1,2); SET @SubFail+=N' [Lock Points]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [LK6 ',ERROR_NUMBER(),']'); END CATCH;
--- LK7: Hoán đổi Is_Correct #1<->#2 trên ASM001 Q1 trong 1 lệnh (thỏa, chỉ Rubric Lock chặn)
+-- LK7: Hoán đổi Is_Correct #1<->#2 trên ASM001 Q1 trong 1 lệnh (thỏa câu hỏi/phương án, chỉ Rubric Lock chặn)
 BEGIN TRY BEGIN TRAN; UPDATE dbo.QUESTION_OPTION SET Is_Correct = CASE Option_Order WHEN 1 THEN 0 ELSE 1 END WHERE Assessment_ID='ASM001' AND Question_Order=1 AND Option_Order IN (1,2); SET @SubFail+=N' [Lock Is_Correct]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [LK7 ',ERROR_NUMBER(),']'); END CATCH;
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.ASSESSMENT VALUES ('ASMTLK',N'Assignment',N'Thêm mới sau enroll','2026-09-10 08:00:00','2026-11-20 23:59:00',10.00,5.00,0.1000,'CRS001',1); SET @SubFail+=N' [Insert ASM sau enroll]'; ROLLBACK TRAN; END TRY
@@ -158,7 +158,7 @@ BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; SET @SubFail+=CONCAT(N' [PosName ',E
 BEGIN TRY BEGIN TRAN; UPDATE dbo.QUIZ SET Max_Attempts=1 WHERE Assessment_ID='ASM009'; SET @SubPass+=1; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; SET @SubFail+=CONCAT(N' [PosASM009 ',ERROR_NUMBER(),']'); END CATCH;
 INSERT INTO @Results VALUES ('TC-G01-TRGLK-01', CASE WHEN @SubPass = 10 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 10 THEN N'Khóa đủ 5 bảng thang điểm sau ENROLLMENT (độc lập ) và vẫn cho sửa tên/0-enroll.' ELSE LEFT(@SubFail, 400) END);
+    CASE WHEN @SubPass = 10 THEN N'Khóa đủ 5 bảng thang điểm sau ENROLLMENT (độc lập câu hỏi/phương án, lượt làm quiz, tổng điểm câu hỏi, tổng trọng số) và vẫn cho sửa tên/0-enroll.' ELSE LEFT(@SubFail, 400) END);
 
 -- =====================================================================
 -- 2. Stored Procedures Mục 2.3 (05_2_procedures_g01.sql: TC-G01-SP23A/B)

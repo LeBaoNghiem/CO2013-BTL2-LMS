@@ -158,7 +158,7 @@ RETURN
 
     UNION ALL
 
-    -- 7. & 1.2.2: Mỗi QUIZ phải có ít nhất 1 câu hỏi (QUESTION)
+    -- 7. Mỗi QUIZ phải có ít nhất 1 câu hỏi (QUESTION)
     SELECT
         'QUIZ-MIN-QUESTION',
         CAST(a.Assessment_ID AS VARCHAR(50)),
@@ -224,7 +224,7 @@ RETURN
         N'Câu hỏi ' + q.Assessment_ID + N' #' + CAST(q.Question_Order AS NVARCHAR(10))
             + N' (' + q.Question_Type + N') hiện có '
             + CAST(COUNT(CASE WHEN qo.Is_Correct = 1 THEN 1 END) AS NVARCHAR(10))
-            + N' đáp án đúng (không hợp lệ theo ).'
+            + N' đáp án đúng (không hợp lệ).'
     FROM dbo.ASSESSMENT AS a
     JOIN dbo.QUIZ AS qz
       ON qz.Assessment_ID = a.Assessment_ID

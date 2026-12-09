@@ -95,7 +95,7 @@ BEGIN TRY
     -- ========================================================
     -- 2. ENROLLMENT - DOT 1 (10 rows)
     -- Tat ca khoi tao In_Progress.
-    -- CRS004 se duoc ghi danh o Phase 7 boi Bảo.
+    -- CRS004 se duoc ghi danh o Phase 7 (06_7_submissions_and_complete.sql).
     -- ========================================================
 
     INSERT INTO dbo.ENROLLMENT (

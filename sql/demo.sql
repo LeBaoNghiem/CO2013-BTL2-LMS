@@ -160,7 +160,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn ghi danh khi chưa hoàn thành khóa tiên quyết (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 
 BEGIN TRY
@@ -172,7 +172,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn Pending (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn ghi danh Financial_Aid với hồ sơ Pending (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 
 BEGIN TRY
@@ -184,7 +184,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn Rejected (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn ghi danh Financial_Aid với hồ sơ Rejected (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 
 BEGIN TRY
@@ -196,7 +196,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn ghi danh vào khóa Draft (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 GO
 
@@ -265,7 +265,7 @@ BEGIN CATCH
 END CATCH;
 
 -- 2.2.2, rb-16, rb-11: chan sua diem tay, sua bai da nop, chon > 1 o single_choice, nop qua gio
-PRINT N'--- 2.2.2 / (ca âm) ---';
+PRINT N'--- 2.2.2 / câu trả lời / lượt làm quiz (ca âm) ---';
 BEGIN TRY
     BEGIN TRAN;
     UPDATE dbo.ANSWER SET Earned_Score = 99.00
@@ -298,7 +298,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn sau nộp (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn sửa phương án sau khi nộp (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 
 BEGIN TRY
@@ -309,7 +309,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn Single_Choice (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn chọn 2 phương án ở câu Single_Choice (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 
 BEGIN TRY
@@ -321,7 +321,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn quá thời lượng (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn nộp bài quá thời lượng (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 
 BEGIN TRY
@@ -333,7 +333,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn Dropped (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn làm quiz khi đã Dropped (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 GO
 
@@ -397,7 +397,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn chu trình (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn tạo chu trình tiên quyết (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 
 BEGIN TRY
@@ -408,7 +408,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn hạ Draft (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn hạ khóa có học viên về Draft (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 
 BEGIN TRY
@@ -431,7 +431,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn Audit (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn cấp chứng chỉ cho học viên Audit (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 
 BEGIN TRY
@@ -442,7 +442,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn Issue_Date (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn cấp chứng chỉ trước thời điểm hoàn thành (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 
 BEGIN TRY
@@ -453,7 +453,7 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-    PRINT CONCAT(N'Đã chặn Coordinator (Msg ', ERROR_NUMBER, N'): ', ERROR_MESSAGE);
+    PRINT CONCAT(N'Đã chặn gỡ điều phối viên (Msg ', ERROR_NUMBER(), N'): ', ERROR_MESSAGE());
 END CATCH;
 GO
 

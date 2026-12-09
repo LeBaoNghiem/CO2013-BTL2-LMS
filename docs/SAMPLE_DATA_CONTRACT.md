@@ -42,7 +42,7 @@
   - `ORG002`: `Học viện Công nghệ Google Việt Nam` → Coordinator `USR008`, `Coordinator_Start_Date = 2026-08-10` (`>= 2026-08-05` của `CRS002`)
   - `ORG003`: `Viện Nghiên cứu Dữ liệu IBM` → Coordinator `USR009`, `Coordinator_Start_Date = 2026-08-12` (`>= 2026-08-10` của `CRS003`)
   - `ORG004`: `Trung tâm Đào tạo Coursera Partner` → Coordinator `USR010`, `Coordinator_Start_Date = 2026-08-18` (`>= 2026-08-15` của `CRS005`)
-  - `ORG005`: `Khởi nghiệp EdTech Miền Nam` → **Giữ `NULL, NULL`** (chỉ có khóa nháp `CRS007`, để test )
+  - `ORG005`: `Khởi nghiệp EdTech Miền Nam` → **Giữ `NULL, NULL`** (chỉ có khóa nháp `CRS007`, để test điều kiện xuất bản và điều phối viên)
 
 - **`COURSE` (7 dòng — tất cả tạo ở `06_2_catalog_draft.sql` với `Publication_Status = N'Draft'`):**
 
@@ -105,7 +105,7 @@
    - `ENROLLMENT` Đợt 1 (10 dòng đều khởi tạo `N'In_Progress'`): `(USR001, CRS001, '2026-09-02', Paid)`, `(USR002, CRS001, '2026-09-03', Financial_Aid)`, `(USR003, CRS001, '2026-09-02', Audit)`, `(USR004, CRS001, '2026-09-02', Paid)`, `(USR001, CRS002, '2026-09-04', Paid)`, `(USR003, CRS002, '2026-09-03', Paid)`, `(USR005, CRS002, '2026-09-03', Paid)`, `(USR006, CRS002, '2026-09-04', Paid)`, `(USR004, CRS003, '2026-09-04', Paid)`, `(USR005, CRS003, '2026-09-04', Financial_Aid)`.
    - `VIEWS_LECTURE` (16 dòng): toàn bộ học liệu hoàn thành `100%` (`Completion_Date` từ `2026-09-03` đến `09-07`) cho `USR001/002/003` ở `CRS001`, `USR003/005/006` ở `CRS002`, `USR005` ở `CRS003`; cộng 2 dòng đang xem dở `(USR004, LEC001, 50, NULL)` và `(USR001, LEC003, 75, NULL)`.
 6. **`06_6_quiz_activity.sql`:**
-   - **Làm Quiz đợt 1 (bắt buộc đúng thứ tự & Trigger 2.2.2):**
+   - **Làm Quiz đợt 1 (bắt buộc đúng thứ tự để thỏa khóa câu trả lời & Trigger 2.2.2):**
      1. `INSERT ATTEMPT` (8 dòng) với **`Submit_Time = NULL`**.
      2. `INSERT ANSWER` (16 dòng, `Earned_Score` dùng `DEFAULT 0`).
      3. `INSERT ANSWER_OPTION` (24 dòng) — trigger 2.2.2 tự tính `Earned_Score` rồi cộng lên `ATTEMPT.Score`.

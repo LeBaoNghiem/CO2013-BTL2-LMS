@@ -19,7 +19,7 @@ BEGIN TRY
 
     -- ========================================================
     -- 1. ORGANIZATION (5 rows)
-    -- Coordinator se duoc gan o Phase 4 boi Nghiêm.
+    -- Coordinator se duoc gan o Phase 4 (06_4_publish.sql).
     -- ========================================================
 
     INSERT INTO dbo.ORGANIZATION (

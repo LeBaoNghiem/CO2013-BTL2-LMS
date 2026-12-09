@@ -1,4 +1,4 @@
-// Mục 3.3 (Ngô Gia Bảo): Thống kê tổ chức (2.3b), Hồ sơ điểm/chứng chỉ (2.4a/2.4b) & kích hoạt.
+// Mục 3.3 (Ngô Gia Bảo): Thống kê tổ chức (2.3b), Hồ sơ điểm/chứng chỉ (2.4a/2.4b) & kích hoạt trigger hoàn thành, cấp chứng chỉ.
 // Hợp đồng REST API: docs/SCHEMA_SPEC.md §6.
 import { Router } from 'express';
 import { pool, sql } from '../db.js';
@@ -114,7 +114,7 @@ router.get('/students/:studentId/courses/:courseId/summary', async (req, res) =>
   res.json(result.recordset[0]);
 });
 
-// 3. POST /api/enrollments/complete -> UPDATE dbo.ENROLLMENT SET Academic_Status = N'Completed' (kích hoạt trigger )
+// 3. POST /api/enrollments/complete -> UPDATE dbo.ENROLLMENT SET Academic_Status = N'Completed' (kích hoạt trigger ENROLLMENT)
 router.post('/enrollments/complete', async (req, res) => {
   const studentId = cleanStr(req.body?.studentId);
   const courseId = cleanStr(req.body?.courseId);
@@ -146,7 +146,7 @@ router.post('/enrollments/complete', async (req, res) => {
   });
 });
 
-// 4. POST /api/certificates -> INSERT INTO dbo.CERTIFICATE (...) (kích hoạt trigger )
+// 4. POST /api/certificates -> INSERT INTO dbo.CERTIFICATE (...) (kích hoạt trigger CERTIFICATE)
 router.post('/certificates', async (req, res) => {
   const studentId = cleanStr(req.body?.studentId);
   const courseId = cleanStr(req.body?.courseId);

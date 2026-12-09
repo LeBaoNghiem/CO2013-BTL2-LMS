@@ -1,5 +1,5 @@
 -- =====================================================================
--- 03 - Toàn bộ 5 Views (Nhâm phụ trách) cho thuộc tính dẫn xuất động và đối chiếu trigger:
+-- 03 - Toàn bộ 5 Views cho thuộc tính dẫn xuất động và đối chiếu trigger:
 --   - V_QUIZ (Close_Time = ASSESSMENT.Deadline)
 --   - V_VIEWS_LECTURE (Completion_Status = 'Completed' khi Progress = 100)
 --   - V_STUDENT_STATS (Enrolled_Courses_Count, Completed_Courses_Count từ ENROLLMENT)

@@ -2,7 +2,7 @@
 -- 04_4_triggers_g01.sql — Triggers trên 9 bảng do Nguyễn Hữu Duy phụ trách:
 --   [USER], STUDENT, LECTURER, [ADMIN],
 --   ASSESSMENT, QUIZ, ASSIGNMENT, QUESTION, QUESTION_OPTION
--- Phạm vi: Toàn phần/rời rạc 8A,
+-- Phạm vi: Toàn phần/rời rạc 8A, thời gian QUIZ, tổng Points, tổng Weight,
 --          Khóa thang điểm (Rubric Lock), và kiểm tra Publish Integrity.
 -- =====================================================================
 USE BTL2_LMS;
@@ -234,7 +234,7 @@ BEGIN
             WHERE (c.Publication_Status = N'Draft'     AND aw.TotalWeight > 1.0000 + 0.0001)
                OR (c.Publication_Status = N'Published' AND (aw.AsmCount = 0 OR ABS(aw.TotalWeight - 1.0000) > 0.0001))
         )
-            THROW 50014, N'Tổng trọng số Weight các bài đánh giá trong khóa học vi phạm quy tắc .', 1;
+            THROW 50014, N'Tổng trọng số Weight các bài đánh giá trong khóa học không hợp lệ: khóa Draft không được vượt 1.0000, khóa Published phải bằng 1.0000.', 1;
 
         -- Kiểm tra điều kiện xuất bản chung nếu có khóa Published bị tác động
         DECLARE @PubMsg NVARCHAR(400);
@@ -338,7 +338,7 @@ BEGIN
             THROW 50022, N'Open_Time hoặc khoảng Duration của QUIZ vi phạm Creation_Date / Deadline.', 1;
     END;
 
-    -- phía QUIZ: Không cho giảm Max_Attempts nhỏ hơn Attempt_Order đã phát sinh
+    -- Phía QUIZ: không cho giảm Max_Attempts nhỏ hơn Attempt_Order đã phát sinh
     IF @IsUpdate = 1 AND UPDATE(Max_Attempts)
     BEGIN
         IF EXISTS (

@@ -16,7 +16,7 @@ app.get('/api/health', async (_req, res) => {
   res.json(recordset[0]);
 });
 
-// Single-owner modular routers (3.2 search, Nghiêm: 3.1 CRUD/checklist, Bảo: 3.3 stats/student/cert).
+// Single-owner modular routers (3.2 search, 3.1 CRUD/checklist, 3.3 stats/student/cert).
 app.use('/api', coursesSearchRouter);
 app.use('/api', coursesCrudRouter);
 app.use('/api', analyticsRouter);

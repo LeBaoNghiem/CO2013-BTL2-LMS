@@ -226,7 +226,7 @@
       loadStats();
     });
 
-    // ================= TAB 2: HỒ SƠ 2.4a / 2.4b / =================
+    // ================= TAB 2: HỒ SƠ 2.4a / 2.4b =================
     const studentSelect = document.getElementById('studentSelect');
     const courseSelect = document.getElementById('courseSelect');
     const summaryMsg = document.getElementById('summary-msg');
@@ -282,7 +282,7 @@
         badge.textContent = msg;
         badge.className = 'badge ' + (msg === 'ELIGIBLE' ? 'badge-ok' : msg.startsWith('AUDIT_ONLY:') ? 'badge-warn' : 'badge-err');
 
-        // Khóa nút Cấp chứng chỉ nếu đã có chứng chỉ (vẫn cho bấm trên Audit/In_Progress để demo trigger )
+        // Khóa nút Cấp chứng chỉ nếu đã có chứng chỉ (vẫn cho bấm trên Audit/In_Progress để demo trigger chặn cấp chứng chỉ)
         document.getElementById('btn-cert').disabled = Boolean(d.Certificate_ID);
       } catch (err) {
         summaryPanel.classList.add('hidden');

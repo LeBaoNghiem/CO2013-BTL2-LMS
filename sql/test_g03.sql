@@ -2,7 +2,7 @@
 -- test_g03.sql — Bộ kiểm thử tự động cho Ngô Gia Bảo
 -- Phạm vi: 02_functions (ufn_Effective_Grade, 2.4a ufn_Calc_Final_Score,
 --          2.4b ufn_Check_Certificate_Eligible), 04_5_triggers_g03
--- (CERTIFICATE, SUBMISSION ), Pha 06_7.
+--          (CERTIFICATE hoàn thành/chứng chỉ, SUBMISSION nộp/chấm bài tự luận), Pha 06_7.
 -- Chạy sau khi đã nạp sạch CSDL (npm run db):
 --   npm run db -- test_g03
 -- =====================================================================
@@ -179,7 +179,7 @@ BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPas
 INSERT INTO @Results VALUES ('TC-G03-TRG10-04', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 3 THEN N'Khóa sửa Certificate_ID/Student_ID/Course_ID.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G03-TRG13-01: SUBMISSION (9 ca âm)
+-- TC-G03-TRG13-01: SUBMISSION nộp/chấm bài tự luận (9 ca âm)
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY BEGIN TRAN; INSERT INTO dbo.SUBMISSION VALUES ('ASM002','USR004',1,'2026-09-05 10:00:00','https://s.vn/1',NULL,NULL,NULL,NULL); SET @SubFail+=N' [Dropped]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [S1 ',ERROR_NUMBER(),']'); END CATCH;
@@ -200,7 +200,7 @@ BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPas
 BEGIN TRY BEGIN TRAN; UPDATE dbo.SUBMISSION SET Submission_Order=2 WHERE Assessment_ID='ASM006' AND Student_ID='USR004' AND Submission_Order=1; SET @SubFail+=N' [Đổi PK SubOrder]'; ROLLBACK TRAN; END TRY
 BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK TRAN; IF ERROR_NUMBER()>=50000 SET @SubPass+=1; ELSE SET @SubFail+=CONCAT(N' [S9 ',ERROR_NUMBER(),']'); END CATCH;
 INSERT INTO @Results VALUES ('TC-G03-TRG13-01', CASE WHEN @SubPass = 9 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 9 THEN N' chặn đủ 9 ca vi phạm SUBMISSION.' ELSE LEFT(@SubFail, 400) END);
+    CASE WHEN @SubPass = 9 THEN N'Ràng buộc nộp/chấm bài tự luận chặn đủ 9 ca vi phạm SUBMISSION.' ELSE LEFT(@SubFail, 400) END);
 
 -- TC-G03-TRG13-02: Chấm bài hợp lệ trên (ASM006, USR004, 1)
 BEGIN TRY

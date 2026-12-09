@@ -5,7 +5,7 @@ import { pool, sql } from '../db.js';
 
 const router = Router();
 
-// TODO (CV-15 - Duy):
+// TODO (CV-15):
 //   GET /api/courses?keyword=&orgId=&status=&lecturerId= -> EXEC dbo.sp_Search_Courses (...)
 
 void pool;

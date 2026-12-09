@@ -5,7 +5,7 @@ import { pool, sql } from '../db.js';
 
 const router = Router();
 
-// TODO (CV-14 - Nghiêm):
+// TODO (CV-14):
 //   GET    /api/lookups                      -> Danh sách ORGANIZATION & LECTURER cho dropdown Form 3.1
 //   GET    /api/courses/:id/publish-violations -> SELECT Rule_Code, Object_Ref, Violation_Message FROM dbo.ufn_Course_Publish_Violations(@id)
 //   POST   /api/courses                      -> EXEC dbo.sp_Insert_Course (...)

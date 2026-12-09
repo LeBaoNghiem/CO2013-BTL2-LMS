@@ -261,7 +261,7 @@ BEGIN
         WHERE i.Start_Time < q.Open_Time OR i.Start_Time >= a.Deadline;
         IF @Msg IS NOT NULL THROW 51636, @Msg, 1;
 
-        SELECT TOP (1) @Msg = CONCAT(N'', i.Assessment_ID, N' chỉ cho phép tối đa ', q.Max_Attempts,
+        SELECT TOP (1) @Msg = CONCAT(i.Assessment_ID, N' chỉ cho phép tối đa ', q.Max_Attempts,
                                      N' lượt, không thể tạo lượt thứ ', i.Attempt_Order, N'.')
         FROM inserted AS i
         JOIN dbo.QUIZ AS q

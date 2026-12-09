@@ -288,12 +288,12 @@ END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-TRG-08', CASE WHEN @SubPass = 1 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 1 THEN N'Chặn đổi Lecturer_ID sau khi đã có bài tự luận được chấm.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G05-TRG-09: phía COURSE (UPDATE Lecturer_ID, DELETE khóa duy nhất & DELETE đẩy MIN(Creation_Date) > Start_Date)
+-- TC-G05-TRG-09: điều phối viên phía COURSE (UPDATE Lecturer_ID, DELETE khóa duy nhất & DELETE đẩy MIN(Creation_Date) > Start_Date)
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
     BEGIN TRAN;
     UPDATE dbo.COURSE SET Lecturer_ID = 'USR011' WHERE Course_ID = 'CRS005';
-    SET @SubFail += N' [Đổi Lecturer CRS005 không bị chặn]';
+    SET @SubFail += N' [Đổi Lecturer CRS005 không bị ràng buộc điều phối viên chặn]';
     ROLLBACK TRAN;
 END TRY
 BEGIN CATCH
@@ -310,7 +310,7 @@ BEGIN TRY
     UPDATE dbo.ORGANIZATION SET Coordinator_ID = 'USR011', Coordinator_Start_Date = '2026-09-02' WHERE Organization_ID = 'ORGT01';
     SET @SetupDone = 1;
     DELETE FROM dbo.COURSE WHERE Course_ID = 'CRST02';
-    SET @SubFail += N' [DELETE CRST02 không bị chặn]';
+    SET @SubFail += N' [DELETE CRST02 không bị ràng buộc điều phối viên chặn]';
     ROLLBACK TRAN;
 END TRY
 BEGIN CATCH
@@ -329,7 +329,7 @@ BEGIN TRY
     UPDATE dbo.ORGANIZATION SET Coordinator_ID = 'USR011', Coordinator_Start_Date = '2026-09-02' WHERE Organization_ID = 'ORGT03';
     SET @SetupDone = 1;
     DELETE FROM dbo.COURSE WHERE Course_ID = 'CRST03A'; -- MIN còn lại = 2026-09-05 > 2026-09-02
-    SET @SubFail += N' [DELETE CRST03A đẩy MIN>Start_Date không bị chặn]';
+    SET @SubFail += N' [DELETE CRST03A đẩy MIN>Start_Date không bị ràng buộc điều phối viên chặn]';
     ROLLBACK TRAN;
 END TRY
 BEGIN CATCH
@@ -337,9 +337,9 @@ BEGIN CATCH
     IF @SetupDone = 1 AND ERROR_NUMBER() >= 50000 SET @SubPass += 1; ELSE SET @SubFail += CONCAT(N' [MIN_DATE setup=', @SetupDone, N' Msg ', ERROR_NUMBER(), N']');
 END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-TRG-09', CASE WHEN @SubPass = 3 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 3 THEN N' chặn đủ 3 ca: đổi GV, xóa khóa duy nhất và xóa làm MIN(Creation_Date) > Start_Date.' ELSE LEFT(@SubFail, 400) END);
+    CASE WHEN @SubPass = 3 THEN N'Ràng buộc điều phối viên chặn đủ 3 ca: đổi GV, xóa khóa duy nhất và xóa làm MIN(Creation_Date) > Start_Date.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G05-TRG-10: gắn Coordinator hợp lệ (biên Start_Date = MIN Creation_Date)
+-- TC-G05-TRG-10: điều phối viên, gắn Coordinator hợp lệ (biên Start_Date = MIN Creation_Date)
 BEGIN TRY
     BEGIN TRAN;
     INSERT INTO dbo.COURSE (Course_ID, Course_Name, [Description], Publication_Status, Creation_Date, Passing_Score, Organization_ID, Lecturer_ID)
@@ -356,7 +356,7 @@ BEGIN CATCH
     INSERT INTO @Results VALUES ('TC-G05-TRG-10', 'FAIL', LEFT(CONCAT(N'Msg ', ERROR_NUMBER(), N': ', ERROR_MESSAGE()), 400));
 END CATCH;
 
--- TC-G05-TRG-11: Coordinator không dạy khóa nào của tổ chức / INSERT Org có Coordinator ngay
+-- TC-G05-TRG-11: điều phối viên, Coordinator không dạy khóa nào của tổ chức / INSERT Org có Coordinator ngay
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
     BEGIN TRAN;
@@ -382,7 +382,7 @@ END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-TRG-11', CASE WHEN @SubPass = 2 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 2 THEN N'Chặn gắn điều phối viên chưa dạy khóa của tổ chức.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G05-TRG-12: Coordinator_Start_Date < MIN(Creation_Date)
+-- TC-G05-TRG-12: điều phối viên, Coordinator_Start_Date < MIN(Creation_Date)
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
     BEGIN TRAN;
@@ -397,7 +397,7 @@ END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-TRG-12', CASE WHEN @SubPass = 1 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 1 THEN N'Chặn Coordinator_Start_Date < MIN(Creation_Date).' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G05-TRG-13: gỡ Coordinator khi tổ chức còn khóa Published
+-- TC-G05-TRG-13: điều phối viên, gỡ Coordinator khi tổ chức còn khóa Published
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
     BEGIN TRAN;
@@ -529,7 +529,7 @@ END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-SP21-07', CASE WHEN @SubPass = 2 THEN 'PASS' ELSE 'FAIL' END,
     CASE WHEN @SubPass = 2 THEN N'Chặn xóa CRS999 và khóa Draft đang làm tiên quyết.' ELSE LEFT(@SubFail, 400) END);
 
--- TC-G05-SP21-08: sp_Delete_Course chặn xóa khóa Draft làm mất Coordinator 
+-- TC-G05-SP21-08: sp_Delete_Course chặn xóa khóa Draft làm mất điều phối viên hợp lệ
 SET @SubPass = 0; SET @SubFail = N'';
 BEGIN TRY
     SET @SetupDone = 0;
@@ -541,7 +541,7 @@ BEGIN TRY
     UPDATE dbo.ORGANIZATION SET Coordinator_ID = 'USR011', Coordinator_Start_Date = '2026-09-02' WHERE Organization_ID = 'ORGT21';
     SET @SetupDone = 1;
     EXEC dbo.sp_Delete_Course 'CRST22';
-    SET @SubFail = N'Cho xóa CRST22 làm mất của ORGT21.';
+    SET @SubFail = N'Cho xóa CRST22 làm mất điều phối viên của ORGT21.';
     IF @@TRANCOUNT > 0 ROLLBACK TRAN;
 END TRY
 BEGIN CATCH
@@ -549,7 +549,7 @@ BEGIN CATCH
     IF @SetupDone = 1 AND ERROR_NUMBER() >= 50000 SET @SubPass = 1; ELSE SET @SubFail = CONCAT(N'setup=', @SetupDone, N' Msg ', ERROR_NUMBER(), N': ', ERROR_MESSAGE());
 END CATCH;
 INSERT INTO @Results VALUES ('TC-G05-SP21-08', CASE WHEN @SubPass = 1 THEN 'PASS' ELSE 'FAIL' END,
-    CASE WHEN @SubPass = 1 THEN N'sp_Delete_Course chặn xóa khóa vi phạm .' ELSE LEFT(@SubFail, 400) END);
+    CASE WHEN @SubPass = 1 THEN N'sp_Delete_Course chặn xóa khóa vi phạm ràng buộc điều phối viên.' ELSE LEFT(@SubFail, 400) END);
 
 -- =====================================================================
 -- 4. Kiểm tra Pha 06_4 & 06_9 (>= 5 dòng/25 bảng) (TC-G05-DAT-01)

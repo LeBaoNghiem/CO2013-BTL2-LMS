@@ -1,6 +1,6 @@
 -- ============================================================
 -- BTL2 - HE QUAN TRI CO SO DU LIEU - CO2013
--- CV-06: TRIGGERS Nguyên
+-- CV-06: TRIGGERS
 -- Thanh vien: Nguyen Thanh Nguyen
 -- File: sql/04_3_triggers_g02.sql
 -- Database: BTL2_LMS

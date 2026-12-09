@@ -4,7 +4,6 @@
 -- CV-02: DDL NHOM 2 - 12 BANG
 -- Thanh vien: Nguyen Thanh Nguyen
 -- MSSV: 2412359
--- Ma thanh vien: Nguyên
 -- File: sql/01_2_tables_g02.sql
 --
 -- Tham chieu: docs/SCHEMA_SPEC.md - Muc 2.2
@@ -629,6 +628,6 @@ CREATE TABLE dbo.FINANCIAL_AID (
 GO
 
 -- ============================================================
--- END OF CV-02 - Nguyên
+-- END OF CV-02
 -- 12 TABLES: LECTURE_MATERIAL -> FINANCIAL_AID
 -- ============================================================
